@@ -1,0 +1,837 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light">
+<title>AutoWeave · AI 辅助测试设计与知识发现架构</title>
+<style>*{box-sizing:border-box}
+:root{--ink:#102b46;--muted:#496075;--quiet:#62768b;--teal:#00776f;--blue:#2557c8;--amber:#a84c0e;--paper:#fbfdfe;--line:#d4dfe9;--bg:#eaf0f6;--font:Inter,"Segoe UI","PingFang SC","Microsoft YaHei", "Noto Sans CJK SC","Source Han Sans SC",Arial,sans-serif}
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:var(--bg);font-family:var(--font);color:var(--ink)}
+button{color:inherit;cursor:pointer;background:none;border:0;padding:0;font:inherit;display:inline-flex;align-items:center;justify-content:center;gap:7px;white-space:nowrap;touch-action:manipulation}
+button,select{transition:background .18s,color .18s,box-shadow .18s}
+button:disabled{cursor:default;opacity:.48}
+button:focus-visible,summary:focus-visible,select:focus-visible{outline:3px solid #68a2ff;outline-offset:2px}
+button:hover:not(:disabled){background-color:#edf3f9;color:var(--blue)}
+[hidden]{display:none!important}
+.shell{height:100%;display:flex;flex-direction:column;isolation:isolate}
+.topbar{display:flex;align-items:center;justify-content:space-between;position:relative;gap:12px;height:62px;flex-shrink:0;background:#fff;border-bottom:1px solid var(--line);padding:0 clamp(13px,2.1vw,40px)}
+.tabs,.hint,.zoom{display:flex;align-items:center}
+.tabs{padding:4px;border-radius:9px;background:#edf2f7;gap:4px}
+.tabs button{font-size:14px;font-weight:600;color:var(--muted);border-radius:6px;padding:0 15px;height:32px}
+.tabs button[aria-pressed=true],.tabs button[aria-pressed=true]:hover{background:#fff;color:#174aab;box-shadow:0 1px 4px #0b25421b}
+.hint{font-size:13px;gap:7px;color:#61778c}
+.hint svg{width:16px;height:16px}
+.zoom{height:38px;gap:3px;color:var(--muted)}
+.zoom button,#close{border-radius:6px;height:35px;min-width:35px;padding:0 7px}
+.zoom span,.zoom button{font-size:13px;font-weight:600}
+#ratio{width:51px;font-size:13.5px;font-variant-numeric:tabular-nums;letter-spacing:.5px;color:var(--ink)}
+.divider{margin:0 6px;width:1px;height:17px;background:var(--line)}
+main{display:flex;min-height:0;flex:1;position:relative}
+#viewport{overflow:auto;flex:1;min-width:0;min-height:0;padding:12px;display:flex;outline-offset:-2px;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:#a9b9cb transparent;touch-action:pan-x pan-y pinch-zoom}
+#sheet{margin:auto;flex-shrink:0;position:relative;background:var(--paper);box-shadow:0 1px 3px #27426311,0 12px 34px #1435590b,0 0 0 1px #d7e1ea;border-radius:5px;overflow:hidden;user-select:none;width:min(1600px,100%);aspect-ratio:1.64}
+#map{display:block;width:100%;height:100%;font-family:var(--font);text-rendering:geometricPrecision}
+#map text.num{font-family:"Segoe UI","Noto Sans",Arial,sans-serif}
+#map text{cursor:inherit;pointer-events:none}
+#map .node{outline:none;cursor:pointer}
+#map .node .ring{opacity:0;transition:opacity .17s}
+#map .node:hover .ring,#map .node:focus-visible .ring,#map .node.focus .ring{opacity:1}
+#map .node.focus .ring{stroke-width:4}
+#map .node.near .ring{opacity:.38;stroke-dasharray:6 6}
+#map .node,#map .edge{transition:opacity .25s}
+#map .node.dim{opacity:.49}
+#map .edge.dim{opacity:.23}
+#map .node.dim:hover,#map .node.dim:focus-visible{opacity:1}
+#map .edge.on path{stroke-width:3.5}
+#map .edge.on path.guide{stroke-dasharray:6 16;stroke-width:2;animation:flow 1.1s linear infinite;opacity:.95}
+@keyframes flow{to{stroke-dashoffset:-44}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#viewport.move #sheet{cursor:grab}
+#viewport.dragging #sheet,#viewport.dragging .node{cursor:grabbing}
+.escape{display:none}
+.shell.full .topbar{display:none}
+.shell.full #viewport{padding:0}
+.shell.full .escape{display:flex;position:fixed;top:7px;right:7px;font-size:12px;border-radius:8px;border:1px solid #b7cbde;background:#fff;padding:6px 9px;opacity:.3;z-index:3}
+.shell.full .escape:hover,.escape:focus-visible{opacity:1}
+#panel{display:flex;flex-direction:column;width:clamp(340px,26vw,425px);min-height:0;background:white;border-left:1px solid #cbd9e6;box-shadow:-4px 2px 14px #0a2c4d07;--accent:var(--teal)}
+#panel[data-kind=task]{--accent:var(--blue)}
+#panel[data-kind=feedback]{--accent:var(--amber)}
+#panel[data-kind=foundation]{--accent:#304e70}
+.paneltop,.panelfoot{flex-shrink:0;display:flex;align-items:center;justify-content:space-between;padding:12px 22px 12px 24px;gap:10px}
+.paneltop{border-bottom:1px solid #e4ebf1;min-height:54px;padding-block:10px}
+#eyebrow{color:var(--accent);font-size:13px;letter-spacing:.5px}
+#close{color:var(--muted);margin-right:-6px}
+#close svg{width:21px;height:21px}
+.panelbody{padding:20px 24px 24px;overflow:auto;min-height:0;flex:1;line-height:1.72;scrollbar-width:thin;overscroll-behavior:contain}
+.panelbody h2{font-size:23px;line-height:1.44;margin:0 0 10px;font-weight:700;color:var(--ink);letter-spacing:-.4px}
+.panelbody h3{font-size:15px;margin:19px 0 4px;font-weight:700;color:var(--accent)}
+.panelbody p{font-size:14.5px;margin:0 0 8px;color:#3c556c}
+.panelbody p.lead{font-size:15.5px;color:#1f3a53;font-weight:500}
+.panelbody .dividerline{background:#dce6ef;border:0;height:1px;margin:17px 0}
+.panelbody .note{border-left:3px solid var(--accent);padding:10px 14px;margin:12px 0;background:#f0f7f8;color:#1a4353;font-size:14px}
+.panelbody .note b{color:var(--accent)}
+.panelbody .ref{font-size:12.5px;color:#58758d;margin-top:22px}
+.panelfoot{border-top:1px solid #e4ebf1;background:white;padding-block:14px}
+.panelfoot button,.gesture,.mode button,.options button,.refbtn{height:37px;gap:6px;padding:0 13px;font-size:14px;font-weight:600;border-radius:6px;border:1px solid #cddde8;color:#294760}
+.panelfoot .primary,.panelfoot .primary:hover{background:var(--ink);color:white;border-color:var(--ink)}
+.panelfoot .primary:hover{background:#1d4c78}
+.panelfoot .back{flex-grow:1}
+.panelbody .mode,.panelbody .steps,.options,.refs{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.mode button,.options button{height:auto;min-height:33px;font-size:13.5px;padding:5px 10px}
+.mode button{flex:1}
+.mode button[aria-pressed=true],.options button[aria-pressed=true],.mode button:hover,.options button:hover{color:var(--teal);background:#e5f6f1;border-color:#66b6a8}
+.steps{margin:13px 0 10px}
+.steps button{flex:1;height:28px;color:#748799;font-size:12px;border-bottom:3px solid #d8e4e9;font-weight:600;font-variant-numeric:tabular-nums}
+.steps button.past{color:var(--teal);border-color:#a9d2c9}
+.steps button[aria-current=step]{color:var(--teal);border-color:var(--teal);background:#f0faf8}
+.panelbody .casehead{font-size:12.5px;margin:14px 0 8px;color:var(--accent)}
+.panelbody .example{padding:10px 14px;margin:12px 0 15px;font-size:14px;border-radius:6px;background:#f2f6fa;line-height:1.65;color:#1c3b55}
+.panelbody .options{margin-top:9px;gap:6px}
+.options button{flex-grow:1;font-size:13px;padding:5px 8px}
+.panelbody .callout{font-size:14px;line-height:1.65;background:#fff6e7;border-left:3px solid #dd8536;padding:10px 13px;margin:10px 0;color:#69431a}
+.refs{margin-top:9px}
+.refbtn{height:30px;font-size:13px;font-weight:500;padding:0 10px;white-space:normal}
+.panelbody ul{list-style:none;margin:10px 0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:5px}
+.panelbody li{font-size:13px;color:#335a69;background:#edf6f6;border-radius:4px;padding:5px 8px}
+@media (max-width:1020px){.hint{display:none}.topbar{height:55px}#panel{width:328px}.panelbody{padding:15px 18px}.paneltop,.panelfoot{padding:9px 16px}.panelbody p{font-size:14px}}
+@media (max-width:760px),(max-aspect-ratio:4/5){
+ .topbar{height:50px;padding-inline:8px;gap:4px}
+ .zoom{gap:0}.zoom button{min-width:29px;padding:0 5px}
+ .tabs{gap:0;padding:3px}.tabs button{font-size:13px;height:30px;padding:0 9px;gap:5px}.tabs button svg{width:15px}
+ .hint,.divider,#fit span{display:none}
+ #viewport{padding:7px}#ratio{width:43px;font-size:12.5px}
+ main{flex-direction:column}#panel{width:100%;height:55%;border:0;border-top:1px solid #c3d3e4}
+ .paneltop{min-height:35px;padding:2px 15px}.panelbody{padding:12px 16px}.panelbody h2{font-size:20px}.panelbody h3{margin-top:12px}.panelfoot{padding:8px 16px calc(env(safe-area-inset-bottom,0px) + 8px)}
+ .panelbody .steps{margin:6px 0}
+}
+@media(max-width:445px){.tabs button svg,.zoom #expand{display:none}.tabs button{padding:0 7px}.topbar{height:46px}}
+@media(max-height:510px) and (orientation:landscape){main{flex-direction:row}#panel{width:310px;height:100%;border-top:none;border-left:1px solid #c3d3e4}.paneltop{min-height:36px;padding-block:0}.panelfoot{padding-block:5px}.panelfoot button{height:30px}.topbar{height:44px}}
+@media print{.topbar,#panel,.escape{display:none!important}#sheet{box-shadow:none;width:100%!important;height:auto!important}#viewport,html,body,main,.shell{display:block;overflow:visible;padding:0!important;background:white;height:auto}#map .node,#map .edge{opacity:1!important}#map .ring,.guide{display:none} @page{size:landscape;margin:5mm}}
+
+.panelbody details{border-bottom:1px solid #e4edf2;font-size:14px}
+.panelbody details p{font-size:14px;margin-bottom:5px}
+.panelbody summary{cursor:pointer;font-size:14px;padding:7px 0;font-weight:600;color:#165e62}
+.panelbody .eg{font-size:13px;color:var(--muted);padding:7px 10px;background:#f3f7f9;margin-bottom:10px}
+.phone{display:none}
+@media (max-width:760px) and (min-height:511px),(max-aspect-ratio:4/5){
+ .shell:not(.full):not(.enlarged) #viewport{flex:none;height:min(62vw,42%);padding:6px}
+ .shell:not(.full):not(.enlarged) #panel{flex:1}
+ .shell:not(.full):not(.enlarged) #panel[hidden]+.phone{display:block;flex:1;background:#fff;border-top:1px solid #d3dfe9;overflow:auto;padding:13px 17px 24px}
+ .phone .navtop{display:flex;justify-content:space-between;align-items:center;gap:5px;margin-bottom:10px}
+ .phone h1{font-size:18px;margin:0}
+ .phone .navtop button{font-size:13px;color:var(--blue);padding:5px}
+ .phone section{border-top:1px solid #dde6ed;display:grid;grid-template-columns:1fr 1fr;gap:5px 8px;padding-bottom:11px}
+ .phone section h2{font-size:14px;color:var(--nav);grid-column:1/-1;margin:10px 0 3px}
+ .phone section h2 b{font-size:12px;font-variant-numeric:tabular-nums;margin-right:10px}
+ .phone section button{justify-content:space-between;color:#15344e;font-size:13px;text-align:left;padding:8px 10px;background:#f3f7fa;border-radius:5px;line-height:1.55}
+ .phone section button::after{content:'›';color:var(--nav);font-size:16px;line-height:1}
+ .phone section button:last-child:nth-child(even){grid-column:1/-1}
+ .shell.enlarged #viewport{padding:6px}
+}
+@media print{.phone{display:none!important}}
+
+.panelbody .options.two{display:grid;grid-template-columns:1fr 1fr}
+.panelbody .options.two button{white-space:normal;font-size:13px;padding-inline:3px;line-height:1.35;min-height:36px}
+@media (max-width:1100px){.panelbody .options.two button{font-size:12.5px}}
+
+
+#map .k-option{cursor:pointer;outline:none}
+#map .k-option rect{transition:fill .16s}
+#map .k-option[aria-pressed="true"] rect{fill:#c1f4e9;stroke:#94e2ce}
+#map .k-option[aria-pressed="true"] text{fill:#074b47;font-weight:700}
+#map .k-option:hover rect,#map .k-option:focus-visible rect{stroke:#fff;stroke-width:3px}
+#map .k-option:hover:not([aria-pressed=true]) rect{fill:#35607a}
+#map #knowledgeGraph .dim{opacity:.58}
+#map #knowledgeGraph .node.dim:hover{opacity:1}
+#map #knowledgeGraph .node.sleep{opacity:.42}
+#map #knowledgeGraph .node.sleep:hover{opacity:1}
+#map #knowledgeGraph .edge.sleep{opacity:.16}
+#map #knowledgeGraph .ring{stroke-width:2.6}
+.panelbody dt{font-size:14px;color:var(--teal);font-weight:700}
+.panelbody dd{margin:4px 0 12px;font-size:14px;color:var(--muted)}
+.ktools{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:12px}
+.ktools button{border-radius:6px;background:#eff4f9;padding:8px 5px;color:#304c67;font-size:13px;display:flex;white-space:normal;line-height:1.45}
+.ktools button[aria-pressed=true]{background:#d4f5ee;color:#075c55;font-weight:700}
+.ktools button:last-child:nth-child(odd){grid-column:1/-1}
+.panelbody p.navlabel{font-size:13px;font-weight:650;color:var(--teal);margin:16px 0 7px}
+.phone .k-note{font-size:13px;color:#3e5b75;line-height:1.7;padding:9px 12px;background:#edf6f7;border-radius:6px;margin:10px 0 14px}
+.phone .ktools{margin-top:2px}
+@media(max-width:1120px){.hint{display:none}}
+@media(max-width:660px){.tabs button{font-size:13px;padding-inline:7px}.tabs button svg{display:none}.zoom button{min-width:25px;padding-inline:4px}}
+@media(max-width:445px){.topbar{gap:0;padding-inline:5px}.tabs button{padding:0 6px}.zoom button{min-width:24px}}
+@media(max-width:370px){.tabs button{font-size:12px;padding-inline:4px}.zoom #ratio{display:none}}
+
+
+#map .scope-key{outline:none;cursor:pointer}
+#map .scope-key:focus-visible .scope-target,#map .scope-key:hover .scope-target,#map .scope-key.selected-scope .scope-target{stroke:var(--tone);stroke-width:2}
+#map .scope-know:focus-visible .scope-target,#map .scope-know:hover .scope-target{fill:#044d4d;stroke:#034347}
+#map #knowledgeBoundary{pointer-events:none}
+#map .scope-key text{pointer-events:none}
+#panel .steps-mini{display:grid;grid-template-columns:1fr 1fr 1fr;margin:15px 0;gap:14px}
+.steps-mini span{position:relative;padding:8px 0;background:#eef5fa;color:var(--accent);text-align:center;border-radius:5px;font-weight:650;font-size:13px}
+.steps-mini span+span::before{content:'→';position:absolute;width:14px;left:-14px;top:50%;transform:translateY(-50%);color:#788fa4;font-size:11px}
+.phone section button.to-knowledge{background:#dcf5ee;color:#00665e;font-weight:650}
+@media(max-width:385px){.phone #mobile-scope button{font-size:12px;white-space:normal}}
+@media(max-width:1210px){.hint{display:none}}
+
+</style>
+</head>
+<body>
+<div class="shell" id="shell">
+ <header class="topbar">
+  <div class="tabs" role="group" aria-label="视图选择">
+   <button id="home" aria-pressed="true"><svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>架构全景</button>
+   <button id="knowledge" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M2 7L12 2L22 7L12 12Z M2 12L12 17L22 12 M2 17L12 22L22 17"/></svg>知识子架构</button>
+   <button id="cases" aria-pressed="false"><svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M6 4L20 12L6 20Z"/></svg>案例推演</button>
+  </div>
+  <div class="hint" id="hint"><svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M4 3L20 10L13 12L10 19ZM13 12L20 20"/></svg>点选模块查看职责与依据</div>
+  <div class="zoom" role="group" aria-label="画布缩放">
+   <button id="minus" title="缩小" aria-label="缩小"><svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M5 12H19"/></svg></button>
+   <button id="ratio" title="切换至 100%" aria-label="缩放到实际尺寸">100%</button>
+   <button id="plus" title="放大" aria-label="放大"><svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M5 12H19 M12 5V19"/></svg></button>
+   <span class="divider"></span>
+   <button id="fit" title="适合窗口 (0)" aria-label="适合窗口"><svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M9 4H4V9M15 4H20V9M20 15V20H15M9 20H4V15"/></svg><span>适应</span></button>
+   <button id="expand" title="沉浸查看 (F)" aria-label="切换沉浸查看"><svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M14 4H20V10M20 4L13 11M4 14V20H10M4 20L11 13"/></svg></button>
+  </div>
+ </header>
+ <div role="status" aria-live="polite" style="position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(100%);" id="announce"></div>
+ <main>
+  <div id="viewport" tabindex="0" aria-label="架构图，可缩放和拖动">
+   <div id="sheet"><svg xmlns="http://www.w3.org/2000/svg" id="map" viewBox="0 0 1640 1000" width="1640" height="1000" role="group" aria-label="AutoWeave AI 辅助测试设计与知识发现架构图">
+<defs>
+ <pattern id="dots" viewBox="0 0 18 18" x="0" y="0" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="3" cy="3" r=".95" fill="#d7e2ea"/></pattern>
+ <linearGradient id="core" x1="0" y1="0" x2="0.8" y2="1"><stop stop-color="#122e50"/><stop offset="1" stop-color="#0a4050"/></linearGradient>
+</defs><defs><marker id="bl" markerWidth="10" markerHeight="10" viewBox="0 0 10 10" refX="9.5" refY="5" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2.5 5Z" fill="#3864c7"/></marker><marker id="tl" markerWidth="10" markerHeight="10" viewBox="0 0 10 10" refX="9.5" refY="5" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2.5 5Z" fill="#128a81"/></marker><marker id="or" markerWidth="10" markerHeight="10" viewBox="0 0 10 10" refX="9.5" refY="5" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2.5 5Z" fill="#ca6818"/></marker><marker id="wt" markerWidth="10" markerHeight="10" viewBox="0 0 10 10" refX="9.5" refY="5" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2.5 5Z" fill="#80efd5"/></marker><marker id="sm" markerWidth="10" markerHeight="10" viewBox="0 0 10 10" refX="9.5" refY="5" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2.5 5Z" fill="#608599"/></marker><marker id="sun" markerWidth="10" markerHeight="10" viewBox="0 0 10 10" refX="9.5" refY="5" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 L2.5 5Z" fill="#ffa955"/></marker></defs><g id="overviewGraph"><rect x="0" y="0" width="1640" height="1000" rx="0" fill="#fbfdfe" stroke="none" stroke-width="1" /><rect x="0" y="94" width="1640" height="768" rx="0" fill="url(#dots)" stroke="none" stroke-width="1" opacity=".62"/><g transform="translate(0,-9)"><g aria-hidden="true"><path d="M41 39 H51 Q58 39 65 48 T80 57 H91" stroke="#2557c8" fill="none" stroke-width="4.2" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><path d="M41 51 H51 Q58 51 65 60 T80 69 H91" stroke="#00776f" fill="none" stroke-width="4.2" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><path d="M41 69H47Q54 69 62 56L67 48 Q73 38 81 38H91" stroke="#128a81" fill="none" stroke-width="4.2" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /></g><text x="105" y="65" text-anchor="start" font-size="35" font-weight="760" fill="#102b46" letter-spacing="-1" class="">AutoWeave</text><path d="M312 35V70" stroke="#caD9e5" fill="none" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><text x="337" y="65" text-anchor="start" font-size="32" font-weight="720" fill="#102b46" letter-spacing="0.2" class="">AI 辅助测试设计架构</text><rect x="825" y="44" width="39" height="20" rx="4" fill="#f1faf8" stroke="#00776f" stroke-width="2.15" stroke-dasharray="6 4"/><text x="877" y="60" text-anchor="start" font-size="17" font-weight="600" fill="#415d74" letter-spacing="0" class="">知识子架构边界</text><path d="M1102 54h40" stroke="#3864c7" fill="none" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#bl)" stroke-dasharray="none" /><text x="1153" y="60" text-anchor="start" font-size="17" font-weight="600" fill="#415d74" letter-spacing="0" class="">测试设计</text><path d="M1274 54h40" stroke="#128a81" fill="none" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#tl)" stroke-dasharray="none" /><text x="1325" y="60" text-anchor="start" font-size="17" font-weight="600" fill="#415d74" letter-spacing="0" class="">知识发现</text><path d="M1446 54h40" stroke="#ca6818" fill="none" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#or)" stroke-dasharray="6 5" /><text x="1497" y="60" text-anchor="start" font-size="17" font-weight="600" fill="#415d74" letter-spacing="0" class="">审核后更新</text><path d="M40 93H1600" stroke="#caD9e5" fill="none" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><g transform="translate(0,-8)"><g class="node" role="button" aria-label="薄 Skills，查看机制与边界" tabindex="0" data-id="skills" style="--key:#2557c8"><rect x="37" y="105" width="1566" height="45" rx="9" fill="none" stroke="#2557c8" stroke-width="3.2" class="ring"/><rect x="40" y="108" width="1560" height="39" rx="6" fill="transparent" stroke="none" stroke-width="1" /><text x="44" y="134" text-anchor="start" font-size="18" font-weight="700" fill="#2557c8" letter-spacing="0.5" class="num">01</text><text x="81" y="135" text-anchor="start" font-size="24" font-weight="700" fill="#102b46" letter-spacing="0" class="">测试设计主流程</text><path d="M305 116V137" stroke="#b9cde5" fill="none" stroke-width="1.4" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><text x="330" y="134" text-anchor="start" font-size="20" font-weight="700" fill="#2557c8" letter-spacing="0" class="">薄 Skills</text><text x="419" y="134" text-anchor="start" font-size="18" font-weight="530" fill="#415d74" letter-spacing="0" class="">理解需求   /   分析关系   /   设计对照   /   独立质疑   /   复盘学习</text><text x="1594" y="134" text-anchor="end" font-size="17" font-weight="500" fill="#415d74" letter-spacing="0" class="">Harness 组织任务，人工裁定业务规则</text></g></g></g><g data-scope="A" class="scope-key scope-core" role="button" tabindex="0" aria-label="A 需求与证据建模，查看职责与交接" style="--tone:#2557c8"><rect x="40" y="136" width="233" height="31" rx="6" fill="#eef4fe" stroke="none" stroke-width="1" class="scope-target"/><rect x="43" y="139" width="25" height="25" rx="4" fill="#2557c8" stroke="none" stroke-width="1" /><text x="55.5" y="158.0" text-anchor="middle" font-size="17.4" font-weight="750" fill="#fff" letter-spacing="0" class="num">A</text><text x="78" y="158.0" text-anchor="start" font-size="18.6" font-weight="680" fill="#2557c8" letter-spacing="0" class="">需求与证据建模</text><g transform="translate(246,143.0) scale(0.7083333333333334)" fill="none" stroke="#2557c8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12H21M14 5L21 12L14 19"/></g></g><path d="M284 152H529Q536 152 536 159V166" stroke="#a9c0e3" fill="none" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><g data-scope="C" class="scope-key scope-core" role="button" tabindex="0" aria-label="C 风险分析与测试设计，查看职责与交接" style="--tone:#2557c8"><rect x="572" y="136" width="244" height="31" rx="6" fill="#eef4fe" stroke="none" stroke-width="1" class="scope-target"/><rect x="575" y="139" width="25" height="25" rx="4" fill="#2557c8" stroke="none" stroke-width="1" /><text x="587.5" y="158.0" text-anchor="middle" font-size="17.4" font-weight="750" fill="#fff" letter-spacing="0" class="num">C</text><text x="610" y="158.0" text-anchor="start" font-size="18.6" font-weight="680" fill="#2557c8" letter-spacing="0" class="">风险分析与测试设计</text><g transform="translate(789,143.0) scale(0.7083333333333334)" fill="none" stroke="#2557c8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12H21M14 5L21 12L14 19"/></g></g><path d="M827 152H1061Q1068 152 1068 159V166" stroke="#a9c0e3" fill="none" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><g data-scope="D" class="scope-key scope-core" role="button" tabindex="0" aria-label="D 评审与追溯交付，查看职责与交接" style="--tone:#2557c8"><rect x="1104" y="136" width="236" height="31" rx="6" fill="#eef4fe" stroke="none" stroke-width="1" class="scope-target"/><rect x="1107" y="139" width="25" height="25" rx="4" fill="#2557c8" stroke="none" stroke-width="1" /><text x="1119.5" y="158.0" text-anchor="middle" font-size="17.4" font-weight="750" fill="#fff" letter-spacing="0" class="num">D</text><text x="1142" y="158.0" text-anchor="start" font-size="18.6" font-weight="680" fill="#2557c8" letter-spacing="0" class="">评审与追溯交付</text><g transform="translate(1313,143.0) scale(0.7083333333333334)" fill="none" stroke="#2557c8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12H21M14 5L21 12L14 19"/></g></g><path d="M1351 152H1593Q1600 152 1600 159V166" stroke="#a9c0e3" fill="none" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><g id="knowledgeBoundary" role="group" aria-label="知识子架构边界，包含 02 企业知识、03 共享的系统特征、04 双向发现和 05 动态上下文，01 与 06 在框外"><rect x="30" y="357" width="1316" height="405" rx="17" fill="#f2fbf9" stroke="#00776f" stroke-width="2.6" stroke-dasharray="10 6" class="scope-border"/><rect x="414" y="354" width="14" height="6" rx="0" fill="#fbfdfe" stroke="none" stroke-width="1" /><rect x="1153" y="354" width="14" height="6" rx="0" fill="#fbfdfe" stroke="none" stroke-width="1" /><rect x="148" y="759" width="14" height="6" rx="0" fill="#fbfdfe" stroke="none" stroke-width="1" /><rect x="449" y="759" width="14" height="6" rx="0" fill="#fbfdfe" stroke="none" stroke-width="1" /><rect x="788" y="759" width="14" height="6" rx="0" fill="#fbfdfe" stroke="none" stroke-width="1" /></g><g data-scope="B" class="scope-key scope-know" role="button" tabindex="0" aria-label="B 知识子架构，展开子架构" style="--tone:#00776f"><rect x="46" y="321" width="328" height="36" rx="6" fill="#006f69" stroke="none" stroke-width="1" class="scope-target"/><rect x="49" y="324" width="30" height="30" rx="4" fill="#fff" stroke="none" stroke-width="1" /><text x="64.0" y="345.5" text-anchor="middle" font-size="17.4" font-weight="750" fill="#00776f" letter-spacing="0" class="num">B</text><text x="89" y="345.5" text-anchor="start" font-size="18.6" font-weight="680" fill="#fff" letter-spacing="0" class="">知识子架构</text><path d="M205 329v20" stroke="#77bcb5" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><text x="218" y="345" text-anchor="start" font-size="16.8" font-weight="600" fill="#dbfffb" letter-spacing="0" class="">02 – 05</text><text x="297" y="345" text-anchor="start" font-size="16.3" font-weight="640" fill="#fff" letter-spacing="0" class="">展开</text><g transform="translate(347,330.5) scale(0.7083333333333334)" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4H20V10M20 4L13 11M4 14V20H10M4 20L11 13"/></g></g><g data-scope="E" class="scope-key scope-learn" role="button" tabindex="0" aria-label="E 评测与持续学习，查看职责与交接" style="--tone:#ab500d"><rect x="1370" y="321" width="200" height="31" rx="6" fill="#fff4e3" stroke="none" stroke-width="1" class="scope-target"/><rect x="1373" y="324" width="25" height="25" rx="4" fill="#ab500d" stroke="none" stroke-width="1" /><text x="1385.5" y="343.0" text-anchor="middle" font-size="17.4" font-weight="750" fill="#fff" letter-spacing="0" class="num">E</text><text x="1408" y="343.0" text-anchor="start" font-size="18.6" font-weight="680" fill="#ab500d" letter-spacing="0" class="">评测与持续学习</text><g transform="translate(1543,328.0) scale(0.7083333333333334)" fill="none" stroke="#ab500d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12H21M14 5L21 12L14 19"/></g></g><g class="node" role="button" aria-label="项目材料，查看机制与边界" tabindex="0" data-id="input" style="--key:#2557c8"><rect x="37" y="173" width="236" height="126" rx="14" fill="none" stroke="#2557c8" stroke-width="3.2" class="ring"/><rect x="40" y="176" width="230" height="120" rx="11" fill="transparent" stroke="none" stroke-width="1" /><rect x="40" y="176" width="230" height="120" rx="11" fill="#eef4ff" stroke="#8daee4" stroke-width="1.6" /><g transform="translate(57,190) scale(1.125)" fill="none" stroke="#2557c8" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2.5H16L21 7.5V19H9Z M16 2.5V8H21 M6 6H3V22H15 M12 12H18M12 15H16"/></g><text x="95" y="212" text-anchor="start" font-size="22" font-weight="700" fill="#102b46" letter-spacing="0" class="">项目材料</text><text x="57" y="246" text-anchor="start" font-size="17.2" font-weight="500" fill="#415d74" letter-spacing="0" class="">文字、图片、表格、PDF</text><text x="57" y="273" text-anchor="start" font-size="17.2" font-weight="500" fill="#415d74" letter-spacing="0" class="">自研平台 · 已授权接口</text></g><g class="edge" data-edge="input model"><path d="M273 236H302" stroke="#3864c7" fill="none" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#bl)" stroke-dasharray="none" /></g><g class="node" role="button" aria-label="需求与证据，查看机制与边界" tabindex="0" data-id="model" style="--key:#2557c8"><rect x="303" y="173" width="236" height="126" rx="14" fill="none" stroke="#2557c8" stroke-width="3.2" class="ring"/><rect x="306" y="176" width="230" height="120" rx="11" fill="transparent" stroke="none" stroke-width="1" /><rect x="306" y="176" width="230" height="120" rx="11" fill="#fff" stroke="#b0c9e7" stroke-width="1.6" /><g transform="translate(323,190) scale(1.125)" fill="none" stroke="#2557c8" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9V4H8M16 4H21V9M21 15V20H16M8 20H3V15M1.5 12H22.5M8 8H16M8 16H13"/></g><text x="361" y="212" text-anchor="start" font-size="22" font-weight="700" fill="#102b46" letter-spacing="0" class="">需求与证据</text><text x="323" y="246" text-anchor="start" font-size="17.2" font-weight="500" fill="#415d74" letter-spacing="0" class="">保留原句与来源位置</text><text x="323" y="273" text-anchor="start" font-size="17.2" font-weight="500" fill="#415d74" letter-spacing="0" class="">提取对象、条件与时序</text></g><g class="edge" data-edge="model risk"><path d="M539 236H568" stroke="#3864c7" fill="none" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#bl)" stroke-dasharray="none" /></g><g class="node" role="button" aria-label="失效推演，查看机制与边界" tabindex="0" data-id="risk" style="--key:#2557c8"><rect x="569" y="173" width="236" height="126" rx="14" fill="none" stroke="#2557c8" stroke-width="3.2" class="ring"/><rect x="572" y="176" width="230" height="120" rx="11" fill="transparent" stroke="none" stroke-width="1" /><rect x="572" y="176" width="230" height="120" rx="11" fill="#fff" stroke="#b0c9e7" stroke-width="1.6" /><g transform="translate(589,190) scale(1.125)" fill="none" stroke="#2557c8" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="2.3"/><circle cx="19" cy="5" r="2.3"/><circle cx="19" cy="19" r="2.3"/><path d="M7.5 12H9Q12 12 12 8Q12 5 16.5 5 M9 12Q12 12 12 16Q12 19 16.5 19"/></g><text x="627" y="212" text-anchor="start" font-size="22" font-weight="700" fill="#102b46" letter-spacing="0" class="">失效推演</text><text x="589" y="246" text-anchor="start" font-size="17.2" font-weight="500" fill="#415d74" letter-spacing="0" class="">组合特征与成立条件</text><text x="589" y="273" text-anchor="start" font-size="17.2" font-weight="500" fill="#415d74" letter-spacing="0" class="">寻找可能的失效路径</text></g><g class="edge" data-edge="risk test"><path d="M805 236H834" stroke="#3864c7" fill="none" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#bl)" stroke-dasharray="none" /></g><g class="node" role="button" aria-label="场景与判据，查看机制与边界" tabindex="0" data-id="test" style="--key:#2557c8"><rect x="835" y="173" width="236" height="126" rx="14" fill="none" stroke="#2557c8" stroke-width="3.2" class="ring"/><rect x="838" y="176" width="230" height="120" rx="11" fill="transparent" stroke="none" stroke-width="1" /><rect x="838" y="176" width="230" height="120" rx="11" fill="#fff" stroke="#b0c9e7" stroke-width="1.6" /><g transform="translate(855,190) scale(1.125)" fill="none" stroke="#2557c8" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M6 5H3V21H19V14 M9 5H6V10 M9 16L13 15L22 6L18 2L9 11Z M16 4L20 8 M6 18H12"/></g><text x="893" y="212" text-anchor="start" font-size="22" font-weight="700" fill="#102b46" letter-spacing="0" class="">场景与判据</text><text x="855" y="246" text-anchor="start" font-size="17.2" font-weight="500" fill="#415d74" letter-spacing="0" class="">构造扰动和最小对照</text><text x="855" y="273" text-anchor="start" font-size="17.2" font-weight="500" fill="#415d74" letter-spacing="0" class="">指定观测点与预期</text></g><g class="edge" data-edge="test review"><path d="M1071 236H1100" stroke="#3864c7" fill="none" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#bl)" stroke-dasharray="none" /></g><g class="node" role="button" aria-label="质疑与评审，查看机制与边界" tabindex="0" data-id="review" style="--key:#2557c8"><rect x="1101" y="173" width="236" height="126" rx="14" fill="none" stroke="#2557c8" stroke-width="3.2" class="ring"/><rect x="1104" y="176" width="230" height="120" rx="11" fill="transparent" stroke="none" stroke-width="1" /><rect x="1104" y="176" width="230" height="120" rx="11" fill="#fff" stroke="#b0c9e7" stroke-width="1.6" /><g transform="translate(1121,190) scale(1.125)" fill="none" stroke="#2557c8" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4L10 2L18 4V10.5C18 15 14 19 10 21C7 19.5 2 16 2 11Z M6.5 10L9 13L14 7.5"/><circle cx="17.5" cy="16.5" r="3.7" fill="white"/><path d="M20.5 19.5L23 22"/></g><text x="1159" y="212" text-anchor="start" font-size="22" font-weight="700" fill="#102b46" letter-spacing="0" class="">质疑与评审</text><text x="1121" y="246" text-anchor="start" font-size="17.2" font-weight="500" fill="#415d74" letter-spacing="0" class="">查找能漏检的错误行为</text><text x="1121" y="273" text-anchor="start" font-size="17.2" font-weight="500" fill="#415d74" letter-spacing="0" class="">人工确认规则与例外</text></g><g class="edge" data-edge="review output"><path d="M1337 236H1366" stroke="#3864c7" fill="none" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#bl)" stroke-dasharray="none" /></g><g class="node" role="button" aria-label="可追溯交付，查看机制与边界" tabindex="0" data-id="output" style="--key:#2557c8"><rect x="1367" y="173" width="236" height="126" rx="14" fill="none" stroke="#2557c8" stroke-width="3.2" class="ring"/><rect x="1370" y="176" width="230" height="120" rx="11" fill="transparent" stroke="none" stroke-width="1" /><rect x="1370" y="176" width="230" height="120" rx="11" fill="#eef4ff" stroke="#8daee4" stroke-width="1.6" /><g transform="translate(1387,190) scale(1.125)" fill="none" stroke="#2557c8" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7L12 2L21 7V17L12 22L3 17Z M3 7L12 12L21 7M12 12V21M7.5 4.5L16.5 9.5"/></g><text x="1425" y="212" text-anchor="start" font-size="22" font-weight="700" fill="#102b46" letter-spacing="0" class="">可追溯交付</text><text x="1387" y="246" text-anchor="start" font-size="17.2" font-weight="500" fill="#415d74" letter-spacing="0" class="">澄清项 · 风险 · 用例</text><text x="1387" y="273" text-anchor="start" font-size="17.2" font-weight="500" fill="#415d74" letter-spacing="0" class="">追溯矩阵与待定结论</text></g><g class="edge" data-edge="model meaning"><path d="M421 298V365" stroke="#128a81" fill="none" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#tl)" stroke-dasharray="none" /><text x="436" y="334" text-anchor="start" font-size="17" font-weight="650" fill="#00776f" letter-spacing="0" class="">对象、关系与未知</text></g><g class="edge" data-edge="context risk test review"><path d="M1160 365V320H687V299" stroke="#128a81" fill="none" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#tl)" stroke-dasharray="none" /><path d="M953 320H953V299" stroke="#128a81" fill="none" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#tl)" stroke-dasharray="none" /><path d="M1160 320H1219V299" stroke="#128a81" fill="none" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#tl)" stroke-dasharray="none" /><circle cx="953" cy="320" r="4" fill="#128a81" stroke="none" stroke-width="1"/><circle cx="1160" cy="320" r="4" fill="#128a81" stroke="none" stroke-width="1"/><text x="687" y="346" text-anchor="middle" font-size="17" font-weight="630" fill="#00776f" letter-spacing="0" class="">补充风险假设</text><text x="953" y="346" text-anchor="middle" font-size="17" font-weight="630" fill="#00776f" letter-spacing="0" class="">提供判定依据</text><text x="1219" y="346" text-anchor="middle" font-size="17" font-weight="630" fill="#00776f" letter-spacing="0" class="">引入反例</text></g><g class="edge" data-edge="output learn"><path d="M1580 299V365" stroke="#ca6818" fill="none" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#or)" stroke-dasharray="none" /></g><g class="node" role="button" aria-label="厚 Knowledge，查看机制与边界" tabindex="0" data-id="knowledge" style="--key:#128a81"><rect x="37" y="365" width="236" height="388" rx="14" fill="none" stroke="#128a81" stroke-width="3.2" class="ring"/><rect x="40" y="368" width="230" height="382" rx="11" fill="transparent" stroke="none" stroke-width="1" /><rect x="40" y="368" width="230" height="382" rx="13" fill="#f0faf7" stroke="#91c8bd" stroke-width="1.6" /><text x="58" y="407" text-anchor="start" font-size="18" font-weight="700" fill="#00776f" letter-spacing="0.5" class="num">02</text><text x="94" y="408" text-anchor="start" font-size="23" font-weight="700" fill="#102b46" letter-spacing="0" class="">企业知识</text><text x="59" y="438" text-anchor="start" font-size="18" font-weight="650" fill="#00776f" letter-spacing="0" class="">厚 Knowledge</text><path d="M59 455H251" stroke="#c8e2dc" fill="none" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><g transform="translate(58,466) scale(0.9166666666666666)" fill="none" stroke="#00776f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4H9C11 4 12 5.5 12 7.5C12 5 14 4 16 4H21V19H16C14 19 13 19.5 12 21C11 19.5 10 19 8 19H3ZM12 7V20"/></g><text x="90" y="484" text-anchor="start" font-size="19" font-weight="680" fill="#102b46" letter-spacing="0" class="">事实与规则</text><text x="90" y="510" text-anchor="start" font-size="16.4" font-weight="510" fill="#415d74" letter-spacing="0" class="">条件、版本、例外</text><path d="M59 527H251" stroke="#c8e2dc" fill="none" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><g transform="translate(58,538) scale(0.9166666666666666)" fill="none" stroke="#00776f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="5" cy="12" r="2.3"/><circle cx="19" cy="5" r="2.3"/><circle cx="19" cy="19" r="2.3"/><path d="M7.5 12H9Q12 12 12 8Q12 5 16.5 5 M9 12Q12 12 12 16Q12 19 16.5 19"/></g><text x="90" y="556" text-anchor="start" font-size="19" font-weight="680" fill="#102b46" letter-spacing="0" class="">缺陷与模式</text><text x="90" y="582" text-anchor="start" font-size="16.4" font-weight="510" fill="#415d74" letter-spacing="0" class="">发生机制、迁移边界</text><path d="M59 599H251" stroke="#c8e2dc" fill="none" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><g transform="translate(58,610) scale(0.9166666666666666)" fill="none" stroke="#00776f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5L12 2L21 5V11C21 16 16 20 12 22C8 20 3 16 3 11ZM8 11L11 14L16 9"/></g><text x="90" y="628" text-anchor="start" font-size="19" font-weight="680" fill="#102b46" letter-spacing="0" class="">方法与判据</text><text x="90" y="654" text-anchor="start" font-size="16.4" font-weight="510" fill="#415d74" letter-spacing="0" class="">观测要求、反例</text><path d="M59 671H251" stroke="#c8e2dc" fill="none" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><g transform="translate(58,682) scale(0.9166666666666666)" fill="none" stroke="#00776f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><ellipse cx="12" cy="5" rx="8.5" ry="3.2"/><path d="M3.5 5V19C3.5 23 20.5 23 20.5 19V5M3.5 12C3.5 16 20.5 16 20.5 12"/></g><text x="90" y="700" text-anchor="start" font-size="19" font-weight="680" fill="#102b46" letter-spacing="0" class="">原始证据</text><text x="90" y="726" text-anchor="start" font-size="16.4" font-weight="510" fill="#415d74" letter-spacing="0" class="">来源、引文、时间</text></g><g class="edge" data-edge="knowledge meaning"><path d="M272 557H303" stroke="#128a81" fill="none" stroke-width="2.7" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#tl)" stroke-dasharray="none" /></g><g class="node" role="button" aria-label="系统特征与共同语义，查看机制与边界" tabindex="0" data-id="meaning" style="--key:#128a81"><rect x="303" y="365" width="306" height="388" rx="14" fill="none" stroke="#128a81" stroke-width="3.2" class="ring"/><rect x="306" y="368" width="300" height="382" rx="11" fill="transparent" stroke="none" stroke-width="1" /><rect x="306" y="368" width="300" height="382" rx="13" fill="url(#core)" stroke="none" stroke-width="1" /><text x="326" y="407" text-anchor="start" font-size="18" font-weight="700" fill="#73edce" letter-spacing="0.5" class="num">03</text><text x="362" y="408" text-anchor="start" font-size="23" font-weight="700" fill="#fff" letter-spacing="0" class="">共享的系统特征</text><text x="326" y="441" text-anchor="start" font-size="16.6" font-weight="500" fill="#c4e2e9" letter-spacing="0" class="">对象与关系  ·  8 组 32 个候选维度</text><path d="M326 460H586" stroke="#356075" fill="none" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><text x="326" y="490" text-anchor="start" font-size="17" font-weight="700" fill="#79e6cf" letter-spacing="0" class="">跨域类比</text><text x="586" y="490" text-anchor="end" font-size="16" font-weight="650" fill="#add2dd" letter-spacing="0" class="">A → B → A</text><text x="326" y="537" text-anchor="start" font-size="16.5" font-weight="550" fill="#f2f8fa" letter-spacing="0" class="">诊断扫描</text><rect x="408" y="514" width="46" height="34" rx="5" fill="#104f5e" stroke="#79dec7" stroke-width="1.2" /><text x="431" y="537" text-anchor="middle" font-size="15.8" font-weight="600" fill="#fff" letter-spacing="0" class="">车 A</text><path d="M456 531h14" stroke="#80efd5" fill="none" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#wt)" stroke-dasharray="none" /><rect x="473" y="514" width="46" height="34" rx="5" fill="#29465f" stroke="#7592a7" stroke-width="1.2" /><text x="496" y="537" text-anchor="middle" font-size="15.8" font-weight="600" fill="#fff" letter-spacing="0" class="">车 B</text><path d="M521 531h14" stroke="#80efd5" fill="none" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#wt)" stroke-dasharray="none" /><rect x="538" y="514" width="46" height="34" rx="5" fill="#104f5e" stroke="#79dec7" stroke-width="1.2" /><text x="561" y="537" text-anchor="middle" font-size="15.8" font-weight="600" fill="#fff" letter-spacing="0" class="">车 A</text><text x="326" y="599" text-anchor="start" font-size="16.5" font-weight="550" fill="#f2f8fa" letter-spacing="0" class="">手势开门</text><rect x="408" y="576" width="46" height="34" rx="5" fill="#104f5e" stroke="#79dec7" stroke-width="1.2" /><text x="431" y="599" text-anchor="middle" font-size="15.8" font-weight="600" fill="#fff" letter-spacing="0" class="">开启</text><path d="M456 593h14" stroke="#80efd5" fill="none" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#wt)" stroke-dasharray="none" /><rect x="473" y="576" width="46" height="34" rx="5" fill="#29465f" stroke="#7592a7" stroke-width="1.2" /><text x="496" y="599" text-anchor="middle" font-size="15.8" font-weight="600" fill="#fff" letter-spacing="0" class="">关闭</text><path d="M521 593h14" stroke="#80efd5" fill="none" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#wt)" stroke-dasharray="none" /><rect x="538" y="576" width="46" height="34" rx="5" fill="#104f5e" stroke="#79dec7" stroke-width="1.2" /><text x="561" y="599" text-anchor="middle" font-size="15.8" font-weight="600" fill="#fff" letter-spacing="0" class="">开启</text><path d="M431 612V618Q431 631 444 631H548Q561 631 561 618V612" stroke="#ffb971" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#sun)" stroke-dasharray="4 4" /><rect x="444" y="618" width="104" height="24" rx="5" fill="#0f3a4f" stroke="none" stroke-width="1" /><text x="496" y="636" text-anchor="middle" font-size="15.5" font-weight="700" fill="#ffca86" letter-spacing="0" class="">旧结果晚到</text><path d="M326 657H586" stroke="#3b6876" fill="none" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><text x="326" y="692" text-anchor="start" font-size="20" font-weight="700" fill="#fff" letter-spacing="0" class="">状态恢复，轮次可能已变</text><text x="326" y="722" text-anchor="start" font-size="17" font-weight="500" fill="#bce0e4" letter-spacing="0" class="">先核实旧结果是否仍会被使用</text></g><text x="653" y="407" text-anchor="start" font-size="18" font-weight="700" fill="#00776f" letter-spacing="0.5" class="num">04</text><text x="689" y="408" text-anchor="start" font-size="23" font-weight="700" fill="#102b46" letter-spacing="0" class="">双向发现</text><text x="654" y="439" text-anchor="start" font-size="17" font-weight="570" fill="#00776f" letter-spacing="0" class="">12 种通道按需组合</text><g class="edge" data-edge="meaning query"><path d="M609 557H628V519H647" stroke="#128a81" fill="none" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#tl)" stroke-dasharray="none" /></g><g class="node" role="button" aria-label="模型主动查询，查看机制与边界" tabindex="0" data-id="query" style="--key:#128a81"><rect x="647" y="458" width="296" height="122" rx="14" fill="none" stroke="#128a81" stroke-width="3.2" class="ring"/><rect x="650" y="461" width="290" height="116" rx="11" fill="transparent" stroke="none" stroke-width="1" /><rect x="650" y="461" width="290" height="116" rx="11" fill="#fff" stroke="#82bfb7" stroke-width="1.6" /><g transform="translate(670,478) scale(1.0416666666666667)" fill="none" stroke="#00776f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="7.2"/><path d="M15.3 15.3L22 22 M7 10H13 M10 7V13"/></g><text x="706" y="499" text-anchor="start" font-size="21" font-weight="710" fill="#102b46" letter-spacing="0" class="">模型主动查询</text><text x="670" y="532" text-anchor="start" font-size="17.2" font-weight="500" fill="#415d74" letter-spacing="0" class="">从疑问查术语、规则和案例</text><text x="670" y="558" text-anchor="start" font-size="17.2" font-weight="500" fill="#415d74" letter-spacing="0" class="">补齐已知的知识缺口</text></g><g class="edge" data-edge="query context"><path d="M942 519H963V557H983" stroke="#128a81" fill="none" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#tl)" stroke-dasharray="none" /></g><g class="edge" data-edge="meaning push"><path d="M609 557H628V658H647" stroke="#128a81" fill="none" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#tl)" stroke-dasharray="none" /></g><g class="node" role="button" aria-label="知识主动推荐，查看机制与边界" tabindex="0" data-id="push" style="--key:#128a81"><rect x="647" y="597" width="296" height="122" rx="14" fill="none" stroke="#128a81" stroke-width="3.2" class="ring"/><rect x="650" y="600" width="290" height="116" rx="11" fill="transparent" stroke="none" stroke-width="1" /><rect x="650" y="600" width="290" height="116" rx="11" fill="#fff" stroke="#82bfb7" stroke-width="1.6" /><g transform="translate(670,617) scale(1.0416666666666667)" fill="none" stroke="#00776f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 9A10 10 0 1 1 15 2.5 M18 12A6 6 0 1 1 12 6M12 12L21 3"/><circle cx="12" cy="12" r="1.5"/></g><text x="706" y="638" text-anchor="start" font-size="21" font-weight="710" fill="#102b46" letter-spacing="0" class="">知识主动推荐</text><text x="670" y="671" text-anchor="start" font-size="17.2" font-weight="500" fill="#415d74" letter-spacing="0" class="">线索、结构、关系联合匹配</text><text x="670" y="697" text-anchor="start" font-size="17.2" font-weight="500" fill="#415d74" letter-spacing="0" class="">发现未被问到的经验</text></g><g class="edge" data-edge="push context"><path d="M942 658H963V557H983" stroke="#128a81" fill="none" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#tl)" stroke-dasharray="none" /></g><circle cx="628" cy="557" r="4" fill="#128a81" stroke="none" stroke-width="1"/><circle cx="963" cy="557" r="4" fill="#128a81" stroke="none" stroke-width="1"/><g transform="translate(661,732) scale(0.7083333333333334)" fill="none" stroke="#00776f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V7A5 5 0 1 1 17 7V10M12 14V17"/></g><text x="685" y="746" text-anchor="start" font-size="16.5" font-weight="600" fill="#00776f" letter-spacing="0" class="">仅在授权范围内生成候选</text><g class="node" role="button" aria-label="证据资格与动态上下文，查看机制与边界" tabindex="0" data-id="context" style="--key:#128a81"><rect x="983" y="365" width="354" height="388" rx="14" fill="none" stroke="#128a81" stroke-width="3.2" class="ring"/><rect x="986" y="368" width="348" height="382" rx="11" fill="transparent" stroke="none" stroke-width="1" /><rect x="986" y="368" width="348" height="382" rx="13" fill="#fff" stroke="#88c3b9" stroke-width="1.6" /><text x="1007" y="407" text-anchor="start" font-size="18" font-weight="700" fill="#00776f" letter-spacing="0.5" class="num">05</text><text x="1043" y="408" text-anchor="start" font-size="23" font-weight="700" fill="#102b46" letter-spacing="0" class="">动态上下文</text><g transform="translate(1289,387) scale(0.9583333333333334)" fill="none" stroke="#00776f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4H22L14.5 12.5V20L9.5 22V12.5L2 4Z"/></g><text x="1007" y="441" text-anchor="start" font-size="17" font-weight="500" fill="#415d74" letter-spacing="0" class="">核对版本、对象、条件与证据性质</text><rect x="1006" y="464" width="308" height="42" rx="7" fill="#e1f3ee" stroke="none" stroke-width="1" /><text x="1160" y="492" text-anchor="middle" font-size="18" font-weight="700" fill="#00776f" letter-spacing="0" class="">这条知识能支持什么判断？</text><g transform="translate(1009,523) scale(0.75)" fill="none" stroke="#00776f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12L10 18L21 6"/></g><text x="1038" y="539" text-anchor="start" font-size="17.6" font-weight="550" fill="#102b46" letter-spacing="0" class="">适用规范</text><path d="M1146 533h26" stroke="#7391a1" fill="none" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#sm)" stroke-dasharray="none" /><text x="1195" y="539" text-anchor="start" font-size="18" font-weight="650" fill="#00776f" letter-spacing="0" class="">验收判据</text><path d="M1008 555H1312" stroke="#dfebec" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><g transform="translate(1009,566) scale(0.75)" fill="none" stroke="#2557c8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 6L11 4C15 -1 25 6 20 12L16 16C14 18 10 18 8 15M15 18L13 20C8 25 -1 18 4 12L8 8C10 6 14 6 16 9"/></g><text x="1038" y="582" text-anchor="start" font-size="17.6" font-weight="550" fill="#102b46" letter-spacing="0" class="">相似经验</text><path d="M1146 576h26" stroke="#7391a1" fill="none" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#sm)" stroke-dasharray="none" /><text x="1195" y="582" text-anchor="start" font-size="18" font-weight="650" fill="#2557c8" letter-spacing="0" class="">风险假设</text><path d="M1008 598H1312" stroke="#dfebec" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><g transform="translate(1009,609) scale(0.75)" fill="none" stroke="#a75618" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 8C6.5 1 17.5 1 17.5 8C17.5 12 12 11 12 15M12 19V20"/></g><text x="1038" y="625" text-anchor="start" font-size="17.6" font-weight="550" fill="#102b46" letter-spacing="0" class="">未知或冲突</text><path d="M1146 619h26" stroke="#7391a1" fill="none" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#sm)" stroke-dasharray="none" /><text x="1195" y="625" text-anchor="start" font-size="18" font-weight="650" fill="#a75618" letter-spacing="0" class="">澄清问题</text><path d="M1008 641H1312" stroke="#dfebec" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><g transform="translate(1009,652) scale(0.75)" fill="none" stroke="#a94643" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 5L19 19M5 19L19 5"/></g><text x="1038" y="668" text-anchor="start" font-size="17.6" font-weight="550" fill="#102b46" letter-spacing="0" class="">反例成立</text><path d="M1146 662h26" stroke="#7391a1" fill="none" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#sm)" stroke-dasharray="none" /><text x="1195" y="668" text-anchor="start" font-size="18" font-weight="650" fill="#a94643" letter-spacing="0" class="">收窄或排除</text><path d="M1007 694H1312" stroke="#b7d9d6" fill="none" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><text x="1160" y="728" text-anchor="middle" font-size="17.3" font-weight="650" fill="#00776f" letter-spacing="0" class="">分阶段加载，保留依据与例外</text></g><g class="node" role="button" aria-label="记忆与持续学习，查看机制与边界" tabindex="0" data-id="learn" style="--key:#ca6818"><rect x="1367" y="365" width="236" height="388" rx="14" fill="none" stroke="#ca6818" stroke-width="3.2" class="ring"/><rect x="1370" y="368" width="230" height="382" rx="11" fill="transparent" stroke="none" stroke-width="1" /><rect x="1370" y="368" width="230" height="382" rx="13" fill="#fff8ee" stroke="#edbe85" stroke-width="1.6" /><text x="1387" y="407" text-anchor="start" font-size="18" font-weight="700" fill="#ab500d" letter-spacing="0.5" class="num">06</text><text x="1423" y="408" text-anchor="start" font-size="23" font-weight="700" fill="#102b46" letter-spacing="0" class="">持续学习</text><text x="1388" y="440" text-anchor="start" font-size="17.5" font-weight="650" fill="#ab500d" letter-spacing="0" class="">评审改动与缺陷</text><path d="M1395 489v54" stroke="#edbc87" fill="none" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><circle cx="1395" cy="481" r="6" fill="#fff" stroke="#ca6818" stroke-width="2"/><circle cx="1395" cy="481" r="2.3" fill="#ca6818" stroke="none" stroke-width="1"/><text x="1411" y="487" text-anchor="start" font-size="18.8" font-weight="710" fill="#102b46" letter-spacing="0" class="">保存任务记忆</text><text x="1411" y="514" text-anchor="start" font-size="16.2" font-weight="500" fill="#415d74" letter-spacing="0" class="">初稿、终稿与理由</text><path d="M1395 561v54" stroke="#edbc87" fill="none" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><circle cx="1395" cy="553" r="6" fill="#fff" stroke="#ca6818" stroke-width="2"/><circle cx="1395" cy="553" r="2.3" fill="#ca6818" stroke="none" stroke-width="1"/><text x="1411" y="559" text-anchor="start" font-size="18.8" font-weight="710" fill="#102b46" letter-spacing="0" class="">定位遗漏原因</text><text x="1411" y="586" text-anchor="start" font-size="16.2" font-weight="500" fill="#415d74" letter-spacing="0" class="">缺失、未召回或误用</text><path d="M1395 633v54" stroke="#edbc87" fill="none" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><circle cx="1395" cy="625" r="6" fill="#fff" stroke="#ca6818" stroke-width="2"/><circle cx="1395" cy="625" r="2.3" fill="#ca6818" stroke="none" stroke-width="1"/><text x="1411" y="631" text-anchor="start" font-size="18.8" font-weight="710" fill="#102b46" letter-spacing="0" class="">提出修订候选</text><text x="1411" y="658" text-anchor="start" font-size="16.2" font-weight="500" fill="#415d74" letter-spacing="0" class="">限定范围，保留反例</text><circle cx="1395" cy="697" r="6" fill="#fff" stroke="#ca6818" stroke-width="2"/><circle cx="1395" cy="697" r="2.3" fill="#ca6818" stroke="none" stroke-width="1"/><text x="1411" y="703" text-anchor="start" font-size="18.8" font-weight="710" fill="#102b46" letter-spacing="0" class="">独立回放评测</text><text x="1411" y="730" text-anchor="start" font-size="16.2" font-weight="500" fill="#415d74" letter-spacing="0" class="">检查新增价值与退化</text></g><g class="edge" data-edge="learn release"><path d="M1485 752V771" stroke="#ca6818" fill="none" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#or)" stroke-dasharray="none" /></g><g class="node" role="button" aria-label="人工审核与版本发布，查看机制与边界" tabindex="0" data-id="release" style="--key:#ca6818"><rect x="1367" y="771" width="236" height="72" rx="14" fill="none" stroke="#ca6818" stroke-width="3.2" class="ring"/><rect x="1370" y="774" width="230" height="66" rx="11" fill="transparent" stroke="none" stroke-width="1" /><rect x="1370" y="774" width="230" height="66" rx="9" fill="#fcedd5" stroke="#df994f" stroke-width="1.6" /><g transform="translate(1384,788) scale(1.0416666666666667)" fill="none" stroke="#ab500d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="6" r="3"/><path d="M2 20V17C2 11 15 10 16 17V20 M16 8L18 10L22 5"/></g><text x="1419" y="802" text-anchor="start" font-size="19" font-weight="700" fill="#ab500d" letter-spacing="0" class="">人工审核与发布</text><text x="1419" y="825" text-anchor="start" font-size="15.6" font-weight="520" fill="#8d5628" letter-spacing="0" class="">未通过则保留候选</text></g><g class="edge" data-edge="release knowledge meaning push query skills"><path d="M1366 808H20V126H37" stroke="#ca6818" fill="none" stroke-width="2.45" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#or)" stroke-dasharray="7 6" /><path d="M155 807V754" stroke="#ca6818" fill="none" stroke-width="2.45" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#or)" stroke-dasharray="6 5" /><circle cx="155" cy="808" r="4.15" fill="#ca6818" stroke="none" stroke-width="1"/><path d="M456 807V754" stroke="#ca6818" fill="none" stroke-width="2.45" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#or)" stroke-dasharray="6 5" /><circle cx="456" cy="808" r="4.15" fill="#ca6818" stroke="none" stroke-width="1"/><path d="M795 807V753" stroke="#ca6818" fill="none" stroke-width="2.45" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#or)" stroke-dasharray="6 5" /><circle cx="795" cy="808" r="4.15" fill="#ca6818" stroke="none" stroke-width="1"/></g><g class="node" role="button" aria-label="改进 Skills，查看机制与边界" tabindex="0" data-id="return-skills" style="--key:#ca6818"><rect x="32" y="763" width="143" height="36" rx="8" fill="none" stroke="#ca6818" stroke-width="3.2" class="ring"/><rect x="35" y="766" width="137" height="30" rx="5" fill="transparent" stroke="none" stroke-width="1" /><text x="91" y="788" text-anchor="middle" font-size="16.2" font-weight="700" fill="#ab500d" letter-spacing="0" class="">改进 Skills</text></g><g class="node" role="button" aria-label="修订知识正文，查看机制与边界" tabindex="0" data-id="return-knowledge" style="--key:#ca6818"><rect x="174.0" y="763" width="150" height="36" rx="8" fill="none" stroke="#ca6818" stroke-width="3.2" class="ring"/><rect x="177.0" y="766" width="144" height="30" rx="5" fill="transparent" stroke="none" stroke-width="1" /><text x="249" y="788" text-anchor="middle" font-size="16.2" font-weight="700" fill="#ab500d" letter-spacing="0" class="">修订知识正文</text></g><g class="node" role="button" aria-label="演进特征定义，查看机制与边界" tabindex="0" data-id="return-meaning" style="--key:#ca6818"><rect x="475.0" y="763" width="150" height="36" rx="8" fill="none" stroke="#ca6818" stroke-width="3.2" class="ring"/><rect x="478.0" y="766" width="144" height="30" rx="5" fill="transparent" stroke="none" stroke-width="1" /><text x="550" y="788" text-anchor="middle" font-size="16.2" font-weight="700" fill="#ab500d" letter-spacing="0" class="">演进特征定义</text></g><g class="node" role="button" aria-label="优化发现入口，查看机制与边界" tabindex="0" data-id="return-push" style="--key:#ca6818"><rect x="811.5" y="763" width="155" height="36" rx="8" fill="none" stroke="#ca6818" stroke-width="3.2" class="ring"/><rect x="814.5" y="766" width="149" height="30" rx="5" fill="transparent" stroke="none" stroke-width="1" /><text x="889" y="788" text-anchor="middle" font-size="16.2" font-weight="700" fill="#ab500d" letter-spacing="0" class="">优化发现入口</text></g><text x="1330" y="788" text-anchor="end" font-size="16.5" font-weight="590" fill="#ab500d" letter-spacing="0" class="">审核通过后分项更新，保留回退版本</text><rect x="40" y="858" width="1560" height="111" rx="13" fill="#132e4a" stroke="none" stroke-width="1" /><g class="node" role="button" aria-label="OpenCode，查看机制与边界" tabindex="0" data-id="runtime" style="--key:#53d8bd"><rect x="41" y="859" width="388" height="109" rx="14" fill="none" stroke="#53d8bd" stroke-width="3.2" class="ring"/><rect x="44" y="862" width="382" height="103" rx="11" fill="transparent" stroke="none" stroke-width="1" /><g transform="translate(67,880) scale(1.125)" fill="none" stroke="#77ddc9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3.5" width="20" height="17" rx="2"/><path d="M6 9L10 12L6 15M13 15H18"/></g><text x="110" y="898" text-anchor="start" font-size="20.7" font-weight="700" fill="#fff" letter-spacing="0" class="">OpenCode</text><text x="110" y="928" text-anchor="start" font-size="17.5" font-weight="530" fill="#e1edf6" letter-spacing="0" class="">会话与工具调度</text><text x="110" y="952" text-anchor="start" font-size="15.5" font-weight="500" fill="#b4c9d7" letter-spacing="0" class="">可替换运行环境</text></g><path d="M430 879V948" stroke="#426079" fill="none" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><g class="node" role="button" aria-label="GLM-5.3，查看机制与边界" tabindex="0" data-id="llm" style="--key:#53d8bd"><rect x="431" y="859" width="388" height="109" rx="14" fill="none" stroke="#53d8bd" stroke-width="3.2" class="ring"/><rect x="434" y="862" width="382" height="103" rx="11" fill="transparent" stroke="none" stroke-width="1" /><g transform="translate(457,880) scale(1.125)" fill="none" stroke="#77ddc9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="5" width="14" height="14" rx="2"/><rect x="9" y="9" width="6" height="6"/><path d="M9 2V5 M15 2V5 M9 19V22M15 19V22M2 9H5M2 15H5M19 9H22M19 15H22"/></g><text x="500" y="898" text-anchor="start" font-size="20.7" font-weight="700" fill="#fff" letter-spacing="0" class="">GLM-5.3</text><text x="500" y="928" text-anchor="start" font-size="17.5" font-weight="530" fill="#e1edf6" letter-spacing="0" class="">理解文字、推演与质疑</text><text x="500" y="952" text-anchor="start" font-size="15.5" font-weight="500" fill="#b4c9d7" letter-spacing="0" class="">模型输出保留待证状态</text></g><path d="M820 879V948" stroke="#426079" fill="none" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><g class="node" role="button" aria-label="确定性工具，查看机制与边界" tabindex="0" data-id="tools" style="--key:#53d8bd"><rect x="821" y="859" width="388" height="109" rx="14" fill="none" stroke="#53d8bd" stroke-width="3.2" class="ring"/><rect x="824" y="862" width="382" height="103" rx="11" fill="transparent" stroke="none" stroke-width="1" /><g transform="translate(847,880) scale(1.125)" fill="none" stroke="#77ddc9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6H6M10 6H22M2 18H14M18 18H22M2 12H12 M16 12H22"/><circle cx="8" cy="6" r="2"/><circle cx="14" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></g><text x="890" y="898" text-anchor="start" font-size="20.7" font-weight="700" fill="#fff" letter-spacing="0" class="">确定性工具</text><text x="890" y="928" text-anchor="start" font-size="17.5" font-weight="530" fill="#e1edf6" letter-spacing="0" class="">解析、组合计算、校验与导出</text><text x="890" y="952" text-anchor="start" font-size="15.5" font-weight="500" fill="#b4c9d7" letter-spacing="0" class="">文件优先，按权限接入 MCP</text></g><path d="M1210 879V948" stroke="#426079" fill="none" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><g class="node" role="button" aria-label="企业治理，查看机制与边界" tabindex="0" data-id="guard" style="--key:#53d8bd"><rect x="1211" y="859" width="388" height="109" rx="14" fill="none" stroke="#53d8bd" stroke-width="3.2" class="ring"/><rect x="1214" y="862" width="382" height="103" rx="11" fill="transparent" stroke="none" stroke-width="1" /><g transform="translate(1237,880) scale(1.125)" fill="none" stroke="#77ddc9" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 5L12 2L21 5V11C21 16 16 20 12 22C8 20 3 16 3 11ZM8 11L11 14L16 9"/></g><text x="1280" y="898" text-anchor="start" font-size="20.7" font-weight="700" fill="#fff" letter-spacing="0" class="">企业治理</text><text x="1280" y="928" text-anchor="start" font-size="17.5" font-weight="530" fill="#e1edf6" letter-spacing="0" class="">访问控制、版本快照、来源追溯</text><text x="1280" y="952" text-anchor="start" font-size="15.5" font-weight="500" fill="#b4c9d7" letter-spacing="0" class="">正式规则与风险由责任人确认</text></g></g><g id="knowledgeGraph" style="display:none" role="group" aria-label="企业知识、通用软件系统特征与双向发现机制"><rect x="0" y="0" width="1640" height="1000" rx="0" fill="#fbfdfe" stroke="none" stroke-width="1" /><rect x="0" y="87" width="1640" height="828" rx="0" fill="url(#dots)" stroke="none" stroke-width="1" opacity=".65"/><path d="M41 34H51 Q58 34 65 43 T80 52H91" stroke="#2557c8" fill="none" stroke-width="4.2" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><path d="M41 46H51 Q58 46 65 55 T80 64H91" stroke="#00776f" fill="none" stroke-width="4.2" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><path d="M41 64H47Q54 64 62 51L67 43 Q73 33 81 33H91" stroke="#128a81" fill="none" stroke-width="4.2" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><text x="105" y="59" text-anchor="start" font-size="35" font-weight="750" fill="#102b46" letter-spacing="-1" class="">AutoWeave</text><path d="M312 29V65" stroke="#caD9e5" fill="none" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><text x="337" y="59" text-anchor="start" font-size="32" font-weight="730" fill="#102b46" letter-spacing="0" class="">知识发现子架构</text><g role="button" data-backmap="1" tabindex="0" class="scope-key" style="--tone:#00776f" aria-label="返回全景图的知识子架构边界"><rect x="586" y="28" width="194" height="40" rx="7" fill="#e7f5f1" stroke="none" stroke-width="1" class="scope-target"/><g transform="translate(598,39) scale(0.75)" fill="none" stroke="#00776f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12H3M10 5L3 12L10 19"/></g><text x="628" y="55" text-anchor="start" font-size="17.4" font-weight="670" fill="#00776f" letter-spacing="0" class="">全景 B · 02 – 05</text></g><g class="node" role="button" aria-label="软件组件映射，查看机制与边界" tabindex="0" data-id="components" style="--key:#2557c8"><rect x="796" y="24" width="223" height="48" rx="10" fill="none" stroke="#2557c8" stroke-width="3.2" class="ring"/><rect x="799" y="27" width="217" height="42" rx="7" fill="transparent" stroke="none" stroke-width="1" /><rect x="799" y="27" width="217" height="42" rx="7" fill="#eef4fb" stroke="#bad1e8" stroke-width="1.1" /><g transform="translate(815,37) scale(0.9166666666666666)" fill="none" stroke="#2557c8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3.5" width="20" height="17" rx="2"/><path d="M6 9L10 12L6 15M13 15H18"/></g><text x="850" y="55" text-anchor="start" font-size="18" font-weight="620" fill="#2557c8" letter-spacing="0" class="">软件组件映射</text><g transform="translate(980,39) scale(0.75)" fill="none" stroke="#2557c8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M14 4H20V10M20 4L13 11M4 14V20H10M4 20L11 13"/></g></g><path d="M1078 50h38" stroke="#3864c7" fill="none" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#bl)" stroke-dasharray="none" /><text x="1127" y="56" text-anchor="start" font-size="17" font-weight="610" fill="#415d74" letter-spacing="0" class="">当前任务</text><path d="M1252 50h38" stroke="#128a81" fill="none" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#tl)" stroke-dasharray="none" /><text x="1301" y="56" text-anchor="start" font-size="17" font-weight="610" fill="#415d74" letter-spacing="0" class="">知识与经验</text><path d="M1441 50h38" stroke="#ca6818" fill="none" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#or)" stroke-dasharray="6 5" /><text x="1490" y="56" text-anchor="start" font-size="17" font-weight="610" fill="#415d74" letter-spacing="0" class="">评审反馈</text><path d="M40 86H1600" stroke="#caD9e5" fill="none" stroke-width="1.3" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><g class="edge" data-edge="request ask"><path d="M222 140V121Q222 111 232 111H662" stroke="#3864c7" fill="none" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><text x="810" y="117" text-anchor="middle" font-size="16.5" font-weight="580" fill="#2557c8" letter-spacing="0" class="">保留原句、标识与别名，直接查找</text><path d="M958 111H1250Q1260 111 1260 121V140" stroke="#3864c7" fill="none" stroke-width="2.3" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#bl)" stroke-dasharray="none" /></g><g class="node" role="button" aria-label="当前需求与待核实的条件，查看机制与边界" tabindex="0" data-id="request" style="--key:#3864c7"><rect x="37" y="140" width="394" height="165" rx="14" fill="none" stroke="#3864c7" stroke-width="3.2" class="ring"/><rect x="40" y="143" width="388" height="159" rx="11" fill="transparent" stroke="none" stroke-width="1" /><rect x="40" y="143" width="388" height="159" rx="12" fill="#eef4ff" stroke="#98b8e8" stroke-width="1.5" /><g transform="translate(60,160) scale(0.9166666666666666)" fill="none" stroke="#2557c8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2.5H16L21 7.5V19H9Z M16 2.5V8H21 M6 6H3V22H15 M12 12H18M12 15H16"/></g><text x="92" y="178" text-anchor="start" font-size="19" font-weight="690" fill="#2557c8" letter-spacing="0" class="">当前需求</text><text x="405" y="177" text-anchor="end" font-size="16" font-weight="520" fill="#2557c8" letter-spacing="0" class="">A 传入</text><text x="60" y="214" text-anchor="start" font-size="19" font-weight="660" fill="#102b46" letter-spacing="0" class="">“用户可关闭并重新开启手势开门。”</text><text x="60" y="250" text-anchor="start" font-size="17.5" font-weight="670" fill="#2557c8" letter-spacing="0" class="">明示</text><text x="116" y="250" text-anchor="start" font-size="17.5" font-weight="500" fill="#415d74" letter-spacing="0" class="">功能可重开</text><g data-bind="reqTag"><text x="60" y="280" text-anchor="start" font-size="17.5" font-weight="680" fill="#2557c8" letter-spacing="0" class="">未知</text></g><g data-bind="reqNote"><text x="116" y="280" text-anchor="start" font-size="17.4" font-weight="550" fill="#415d74" letter-spacing="0" class="">旧结果能否进入新一轮决策？</text></g></g><rect x="40" y="324" width="388" height="338" rx="12" fill="#eff9f6" stroke="#91c9bd" stroke-width="1.55" /><g class="node" role="button" aria-label="企业知识的六层职责与十二类知识，查看机制与边界" tabindex="0" data-id="store" style="--key:#128a81"><rect x="46" y="330" width="376" height="79" rx="9" fill="none" stroke="#128a81" stroke-width="3.2" class="ring"/><rect x="49" y="333" width="370" height="73" rx="6" fill="transparent" stroke="none" stroke-width="1" /><text x="59" y="361" text-anchor="start" font-size="19" font-weight="720" fill="#00776f" letter-spacing="0" class="num">02</text><text x="97" y="361" text-anchor="start" font-size="23" font-weight="720" fill="#102b46" letter-spacing="0" class="">企业知识</text><text x="203" y="360" text-anchor="start" font-size="17" font-weight="640" fill="#00776f" letter-spacing="0" class="">Knowledge</text><text x="60" y="394" text-anchor="start" font-size="17" font-weight="550" fill="#415d74" letter-spacing="0" class="">原始资料 → 证据 → 领域语义 → 经验</text></g><path d="M60 410H408" stroke="#b6d8d4" fill="none" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><g class="node" role="button" aria-label="知识单元与适用范围，查看机制与边界" tabindex="0" data-id="unit" style="--key:#128a81"><rect x="46" y="415" width="376" height="113" rx="10" fill="none" stroke="#128a81" stroke-width="3.2" class="ring"/><rect x="49" y="418" width="370" height="107" rx="7" fill="transparent" stroke="none" stroke-width="1" /><g transform="translate(60,425) scale(0.9166666666666666)" fill="none" stroke="#00776f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4H9C11 4 12 5.5 12 7.5C12 5 14 4 16 4H21V19H16C14 19 13 19.5 12 21C11 19.5 10 19 8 19H3ZM12 7V20"/></g><text x="92" y="443" text-anchor="start" font-size="19" font-weight="690" fill="#00776f" letter-spacing="0" class="">知识正文</text><text x="405" y="443" text-anchor="end" font-size="16.5" font-weight="600" fill="#00776f" letter-spacing="0" class="">12 类知识</text><text x="60" y="478" text-anchor="start" font-size="18" font-weight="630" fill="#102b46" letter-spacing="0" class="">机制、适用前提、例外与反例</text><text x="60" y="508" text-anchor="start" font-size="17" font-weight="500" fill="#415d74" letter-spacing="0" class="">绑定来源、版本、有效期与审核状态</text></g><path d="M60 528H408" stroke="#b6d8d4" fill="none" stroke-width="1.2" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><g class="node" role="button" aria-label="独立维护的发现入口，查看机制与边界" tabindex="0" data-id="entries" style="--key:#128a81"><rect x="46" y="535" width="376" height="120" rx="10" fill="none" stroke="#128a81" stroke-width="3.2" class="ring"/><rect x="49" y="538" width="370" height="114" rx="7" fill="transparent" stroke="none" stroke-width="1" /><g transform="translate(60,544) scale(0.9166666666666666)" fill="none" stroke="#00776f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 9A10 10 0 1 1 15 2.5 M18 12A6 6 0 1 1 12 6M12 12L21 3"/><circle cx="12" cy="12" r="1.5"/></g><text x="92" y="562" text-anchor="start" font-size="19" font-weight="690" fill="#00776f" letter-spacing="0" class="">发现入口</text><text x="405" y="562" text-anchor="end" font-size="15.8" font-weight="550" fill="#00776f" letter-spacing="0" class="">同一正文 · 多个索引</text><text x="60" y="599" text-anchor="start" font-size="17.6" font-weight="620" fill="#102b46" letter-spacing="0" class="">直接词、间接线索、角色与排除条件</text><text x="60" y="631" text-anchor="start" font-size="16.6" font-weight="500" fill="#415d74" letter-spacing="0" class="">示例　“切回原对象”提示旧结果晚到</text></g><rect x="473" y="143" width="634" height="519" rx="13" fill="url(#core)" stroke="none" stroke-width="1" /><g class="node" role="button" aria-label="软件系统的共同语义与六层表达，查看机制与边界" tabindex="0" data-id="sem" style="--key:#77e1cb"><rect x="480" y="149" width="620" height="61" rx="10" fill="none" stroke="#77e1cb" stroke-width="3.2" class="ring"/><rect x="483" y="152" width="614" height="55" rx="7" fill="transparent" stroke="none" stroke-width="1" /><text x="496" y="182" text-anchor="start" font-size="19" font-weight="700" fill="#77e1cb" letter-spacing="0" class="num">03</text><text x="532" y="183" text-anchor="start" font-size="24" font-weight="720" fill="#fff" letter-spacing="0" class="">通用软件系统特征体系</text><text x="1082" y="182" text-anchor="end" font-size="16.4" font-weight="500" fill="#b9e0e5" letter-spacing="0" class="">18 类对象 · 有向关系 · 约束</text></g><path d="M497 207H1083" stroke="#37617b" fill="none" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><g class="node" role="button" aria-label="当前特征断言，查看机制与边界" tabindex="0" data-id="assertion" style="--key:#99caff"><rect x="481" y="211" width="618" height="100" rx="11" fill="none" stroke="#99caff" stroke-width="3.2" class="ring"/><rect x="484" y="214" width="612" height="94" rx="8" fill="transparent" stroke="none" stroke-width="1" /><text x="497" y="237" text-anchor="start" font-size="17.2" font-weight="690" fill="#98c9ff" letter-spacing="0" class="">需求侧 · 特征断言</text><g data-bind="topCaption"><text x="1083" y="237" text-anchor="end" font-size="16.6" font-weight="520" fill="#e0eef8" letter-spacing="0" class="">开关值恢复，业务轮次是否仍相同？</text></g><rect x="497.0" y="255" width="142" height="41" rx="7" fill="#1b4467" stroke="#75a8da" stroke-width="1.35" /><text x="568" y="282" text-anchor="middle" font-size="18.3" font-weight="650" fill="#fff" letter-spacing="0" class="">首轮手势</text><rect x="719.0" y="255" width="142" height="41" rx="7" fill="#1b4467" stroke="#75a8da" stroke-width="1.35" /><text x="790" y="282" text-anchor="middle" font-size="18.3" font-weight="650" fill="#fff" letter-spacing="0" class="">旧识别结果</text><rect x="941.0" y="255" width="142" height="41" rx="7" fill="#1b4467" stroke="#75a8da" stroke-width="1.35" /><text x="1012" y="282" text-anchor="middle" font-size="18.3" font-weight="650" fill="#fff" letter-spacing="0" class="">重开后的决策</text><path d="M642 276H716" stroke="#abd0ff" fill="none" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#sm)" stroke-dasharray="none" /><g id="arrivalEdge"><path d="M864 276H938" stroke="#ffd596" fill="none" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#sun)" stroke-dasharray="5 5" /></g><rect x="882" y="260" width="37" height="31" rx="5" fill="#123856" stroke="none" stroke-width="1" /><g data-bind="canArrive"><text x="901" y="282" text-anchor="middle" font-size="19" font-weight="680" fill="#ffda98" letter-spacing="0" class="">?</text></g></g><path d="M568 299V316M568 343V356" stroke="#76abd3" fill="none" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="3 3" /><text x="568" y="336" text-anchor="middle" font-size="16.4" font-weight="610" fill="#cde2ee" letter-spacing="0" class="">发起对象</text><path d="M790 299V316M790 343V356" stroke="#76abd3" fill="none" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="3 3" /><text x="790" y="336" text-anchor="middle" font-size="16.4" font-weight="610" fill="#cde2ee" letter-spacing="0" class="">异步结果</text><path d="M1012 299V316M1012 343V356" stroke="#76abd3" fill="none" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="3 3" /><text x="1012" y="336" text-anchor="middle" font-size="16.4" font-weight="610" fill="#cde2ee" letter-spacing="0" class="">使用方</text><rect x="492" y="357" width="596" height="145" rx="10" fill="#17354b" stroke="#3f6d79" stroke-width="1" /><g class="node" role="button" aria-label="八组特征与三十二个维度，查看机制与边界" tabindex="0" data-id="features" style="--key:#77e1cb"><rect x="497" y="360" width="585" height="38" rx="8" fill="none" stroke="#77e1cb" stroke-width="3.2" class="ring"/><rect x="500" y="363" width="579" height="32" rx="5" fill="transparent" stroke="none" stroke-width="1" /><text x="509" y="386" text-anchor="start" font-size="18.5" font-weight="700" fill="#fff" letter-spacing="0" class="">8 组特征  /  32 个候选维度</text><text x="1072" y="386" text-anchor="end" font-size="15.8" font-weight="530" fill="#abd2d8" letter-spacing="0" class="">本例关注 B3、C2、E2</text></g><g class="node" role="button" aria-label="A 主体与归属，查看机制与边界" tabindex="0" data-id="fA" style="--key:#77e1cb"><rect x="502" y="399" width="141" height="42" rx="8" fill="none" stroke="#77e1cb" stroke-width="3.2" class="ring"/><rect x="505" y="402" width="135" height="36" rx="5" fill="transparent" stroke="none" stroke-width="1" /><rect x="505" y="402" width="135" height="36" rx="5" fill="#23485e" stroke="#3e6076" stroke-width="1.05" /><text x="515" y="426" text-anchor="start" font-size="16.4" font-weight="700" fill="#acd1e0" letter-spacing="0" class="">A</text><text x="535" y="426" text-anchor="start" font-size="16.7" font-weight="540" fill="#fff" letter-spacing="0" class="">主体与归属</text></g><g class="node" role="button" aria-label="B 生命周期，查看机制与边界" tabindex="0" data-id="fB" style="--key:#77e1cb"><rect x="647" y="399" width="141" height="42" rx="8" fill="none" stroke="#77e1cb" stroke-width="3.2" class="ring"/><rect x="650" y="402" width="135" height="36" rx="5" fill="transparent" stroke="none" stroke-width="1" /><rect x="650" y="402" width="135" height="36" rx="5" fill="#145459" stroke="#55bcad" stroke-width="1.05" /><text x="660" y="426" text-anchor="start" font-size="16.4" font-weight="700" fill="#77e1cb" letter-spacing="0" class="">B</text><text x="680" y="426" text-anchor="start" font-size="16.7" font-weight="540" fill="#fff" letter-spacing="0" class="">生命周期</text></g><g class="node" role="button" aria-label="C 时间与事件，查看机制与边界" tabindex="0" data-id="fC" style="--key:#77e1cb"><rect x="792" y="399" width="141" height="42" rx="8" fill="none" stroke="#77e1cb" stroke-width="3.2" class="ring"/><rect x="795" y="402" width="135" height="36" rx="5" fill="transparent" stroke="none" stroke-width="1" /><rect x="795" y="402" width="135" height="36" rx="5" fill="#145459" stroke="#55bcad" stroke-width="1.05" /><text x="805" y="426" text-anchor="start" font-size="16.4" font-weight="700" fill="#77e1cb" letter-spacing="0" class="">C</text><text x="825" y="426" text-anchor="start" font-size="16.7" font-weight="540" fill="#fff" letter-spacing="0" class="">时间与事件</text></g><g class="node" role="button" aria-label="D 数据与信息，查看机制与边界" tabindex="0" data-id="fD" style="--key:#77e1cb"><rect x="937" y="399" width="141" height="42" rx="8" fill="none" stroke="#77e1cb" stroke-width="3.2" class="ring"/><rect x="940" y="402" width="135" height="36" rx="5" fill="transparent" stroke="none" stroke-width="1" /><rect x="940" y="402" width="135" height="36" rx="5" fill="#23485e" stroke="#3e6076" stroke-width="1.05" /><text x="950" y="426" text-anchor="start" font-size="16.4" font-weight="700" fill="#acd1e0" letter-spacing="0" class="">D</text><text x="970" y="426" text-anchor="start" font-size="16.7" font-weight="540" fill="#fff" letter-spacing="0" class="">数据与信息</text></g><g class="node" role="button" aria-label="E 交互与协作，查看机制与边界" tabindex="0" data-id="fE" style="--key:#77e1cb"><rect x="502" y="445" width="141" height="42" rx="8" fill="none" stroke="#77e1cb" stroke-width="3.2" class="ring"/><rect x="505" y="448" width="135" height="36" rx="5" fill="transparent" stroke="none" stroke-width="1" /><rect x="505" y="448" width="135" height="36" rx="5" fill="#145459" stroke="#55bcad" stroke-width="1.05" /><text x="515" y="472" text-anchor="start" font-size="16.4" font-weight="700" fill="#77e1cb" letter-spacing="0" class="">E</text><text x="535" y="472" text-anchor="start" font-size="16.7" font-weight="540" fill="#fff" letter-spacing="0" class="">交互与协作</text></g><g class="node" role="button" aria-label="F 资源与并发，查看机制与边界" tabindex="0" data-id="fF" style="--key:#77e1cb"><rect x="647" y="445" width="141" height="42" rx="8" fill="none" stroke="#77e1cb" stroke-width="3.2" class="ring"/><rect x="650" y="448" width="135" height="36" rx="5" fill="transparent" stroke="none" stroke-width="1" /><rect x="650" y="448" width="135" height="36" rx="5" fill="#23485e" stroke="#3e6076" stroke-width="1.05" /><text x="660" y="472" text-anchor="start" font-size="16.4" font-weight="700" fill="#acd1e0" letter-spacing="0" class="">F</text><text x="680" y="472" text-anchor="start" font-size="16.7" font-weight="540" fill="#fff" letter-spacing="0" class="">资源与并发</text></g><g class="node" role="button" aria-label="G 决策与反馈，查看机制与边界" tabindex="0" data-id="fG" style="--key:#77e1cb"><rect x="792" y="445" width="141" height="42" rx="8" fill="none" stroke="#77e1cb" stroke-width="3.2" class="ring"/><rect x="795" y="448" width="135" height="36" rx="5" fill="transparent" stroke="none" stroke-width="1" /><rect x="795" y="448" width="135" height="36" rx="5" fill="#23485e" stroke="#3e6076" stroke-width="1.05" /><text x="805" y="472" text-anchor="start" font-size="16.4" font-weight="700" fill="#acd1e0" letter-spacing="0" class="">G</text><text x="825" y="472" text-anchor="start" font-size="16.7" font-weight="540" fill="#fff" letter-spacing="0" class="">决策与反馈</text></g><g class="node" role="button" aria-label="H 环境与变化，查看机制与边界" tabindex="0" data-id="fH" style="--key:#77e1cb"><rect x="937" y="445" width="141" height="42" rx="8" fill="none" stroke="#77e1cb" stroke-width="3.2" class="ring"/><rect x="940" y="448" width="135" height="36" rx="5" fill="transparent" stroke="none" stroke-width="1" /><rect x="940" y="448" width="135" height="36" rx="5" fill="#23485e" stroke="#3e6076" stroke-width="1.05" /><text x="950" y="472" text-anchor="start" font-size="16.4" font-weight="700" fill="#acd1e0" letter-spacing="0" class="">H</text><text x="970" y="472" text-anchor="start" font-size="16.7" font-weight="540" fill="#fff" letter-spacing="0" class="">环境与变化</text></g><path d="M568 503V522" stroke="#78cebf" fill="none" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="3 3" /><path d="M790 503V522" stroke="#78cebf" fill="none" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="3 3" /><path d="M1012 503V522" stroke="#78cebf" fill="none" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="3 3" /><g class="node" role="button" aria-label="从诊断扫描到跨域模式，查看机制与边界" tabindex="0" data-id="pattern" style="--key:#77e1cb"><rect x="481" y="516" width="618" height="139" rx="10" fill="none" stroke="#77e1cb" stroke-width="3.2" class="ring"/><rect x="484" y="519" width="612" height="133" rx="7" fill="transparent" stroke="none" stroke-width="1" /><rect x="497.0" y="526" width="142" height="41" rx="7" fill="#105053" stroke="#64bead" stroke-width="1.35" /><text x="568" y="553" text-anchor="middle" font-size="18.3" font-weight="650" fill="#fff" letter-spacing="0" class="">首轮扫描</text><rect x="719.0" y="526" width="142" height="41" rx="7" fill="#105053" stroke="#64bead" stroke-width="1.35" /><text x="790" y="553" text-anchor="middle" font-size="18.3" font-weight="650" fill="#fff" letter-spacing="0" class="">旧扫描结果</text><rect x="941.0" y="526" width="142" height="41" rx="7" fill="#105053" stroke="#64bead" stroke-width="1.35" /><text x="1012" y="553" text-anchor="middle" font-size="18.3" font-weight="650" fill="#fff" letter-spacing="0" class="">第二轮报告</text><path d="M642 547h74" stroke="#77e1cb" fill="none" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#wt)" stroke-dasharray="none" /><path d="M864 547h74" stroke="#77e1cb" fill="none" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#wt)" stroke-dasharray="none" /><text x="497" y="599" text-anchor="start" font-size="17.2" font-weight="690" fill="#77e1cb" letter-spacing="0" class="">知识侧 · 适用条件</text><text x="1083" y="599" text-anchor="end" font-size="16.4" font-weight="520" fill="#e0eef8" letter-spacing="0" class="">诊断示例　切回原车，旧结果误入新报告</text><path d="M497 614H1083" stroke="#436778" fill="none" stroke-width="1.1" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><text x="497" y="644" text-anchor="start" font-size="17.2" font-weight="670" fill="#77e1cb" letter-spacing="0" class="">可迁移机制</text><text x="1083" y="644" text-anchor="end" font-size="17.3" font-weight="600" fill="#fff" letter-spacing="0" class="">若只按当前对象归属结果，可能混淆两轮任务</text></g><g class="edge" data-edge="request assertion"><path d="M430 276H470" stroke="#3864c7" fill="none" stroke-width="2.9" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#bl)" stroke-dasharray="none" /></g><g class="edge" data-edge="unit entries pattern"><path d="M430 547H470" stroke="#128a81" fill="none" stroke-width="2.9" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#tl)" stroke-dasharray="none" /></g><rect x="1152" y="143" width="448" height="519" rx="12" fill="#fff" stroke="#8fc6bd" stroke-width="1.55" /><g class="node" role="button" aria-label="双向发现与访问控制，查看机制与边界" tabindex="0" data-id="discover" style="--key:#128a81"><rect x="1159" y="148" width="434" height="74" rx="9" fill="none" stroke="#128a81" stroke-width="3.2" class="ring"/><rect x="1162" y="151" width="428" height="68" rx="6" fill="transparent" stroke="none" stroke-width="1" /><text x="1174" y="181" text-anchor="start" font-size="19" font-weight="720" fill="#00776f" letter-spacing="0" class="num">04</text><text x="1212" y="181" text-anchor="start" font-size="23" font-weight="720" fill="#102b46" letter-spacing="0" class="">知识发现</text><text x="1318" y="180" text-anchor="start" font-size="17" font-weight="640" fill="#00776f" letter-spacing="0" class="">Knowledge Discovery</text><g transform="translate(1175,195) scale(0.7916666666666666)" fill="none" stroke="#00776f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M7 10V7A5 5 0 1 1 17 7V10M12 14V17"/></g><text x="1204" y="211" text-anchor="start" font-size="16.8" font-weight="550" fill="#415d74" letter-spacing="0" class="">检索前限定可访问的项目与资料范围</text></g><g class="node" role="button" aria-label="模型主动查询，查看机制与边界" tabindex="0" data-id="ask" style="--key:#2557c8"><rect x="1169" y="229" width="199" height="92" rx="10" fill="none" stroke="#2557c8" stroke-width="3.2" class="ring"/><rect x="1172" y="232" width="193" height="86" rx="7" fill="transparent" stroke="none" stroke-width="1" /><rect x="1172" y="232" width="193" height="86" rx="8" fill="#eff5ff" stroke="#aec8ed" stroke-width="1.3" /><g transform="translate(1185,249) scale(0.9583333333333334)" fill="none" stroke="#2557c8" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="10" cy="10" r="7.2"/><path d="M15.3 15.3L22 22 M7 10H13 M10 7V13"/></g><text x="1218" y="268" text-anchor="start" font-size="20" font-weight="690" fill="#102b46" letter-spacing="0" class="">模型主动查询</text><text x="1186" y="299" text-anchor="start" font-size="16.6" font-weight="560" fill="#2557c8" letter-spacing="0" class="">问题 → 规则与出处</text></g><g class="node" role="button" aria-label="知识主动推荐，查看机制与边界" tabindex="0" data-id="suggest" style="--key:#00776f"><rect x="1384" y="229" width="199" height="92" rx="10" fill="none" stroke="#00776f" stroke-width="3.2" class="ring"/><rect x="1387" y="232" width="193" height="86" rx="7" fill="transparent" stroke="none" stroke-width="1" /><rect x="1387" y="232" width="193" height="86" rx="8" fill="#e6f6f0" stroke="#90ccbc" stroke-width="1.3" /><g transform="translate(1400,249) scale(0.9583333333333334)" fill="none" stroke="#00776f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M21.5 9A10 10 0 1 1 15 2.5 M18 12A6 6 0 1 1 12 6M12 12L21 3"/><circle cx="12" cy="12" r="1.5"/></g><text x="1433" y="268" text-anchor="start" font-size="20" font-weight="690" fill="#102b46" letter-spacing="0" class="">知识主动推荐</text><text x="1401" y="299" text-anchor="start" font-size="16.6" font-weight="560" fill="#00776f" letter-spacing="0" class="">条件 → 相关经验</text></g><g class="edge" data-edge="assertion ask"><path d="M1109 276H1168" stroke="#3864c7" fill="none" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#bl)" stroke-dasharray="none" /></g><g class="edge" data-edge="pattern suggest discover"><path d="M1109 547H1129V336H1376V276H1386" stroke="#128a81" fill="none" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#tl)" stroke-dasharray="none" /></g><g class="edge" data-edge="ask suggest channels"><path d="M1268 321V349" stroke="#fff" fill="none" stroke-width="7" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><path d="M1268 320V352" stroke="#3864c7" fill="none" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#bl)" stroke-dasharray="none" /><path d="M1484 320V352" stroke="#128a81" fill="none" stroke-width="2.1" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#tl)" stroke-dasharray="none" /></g><g class="node" role="button" aria-label="十二种发现通道，查看机制与边界" tabindex="0" data-id="channels" style="--key:#128a81"><rect x="1164" y="354" width="424" height="171" rx="9" fill="none" stroke="#128a81" stroke-width="3.2" class="ring"/><rect x="1167" y="357" width="418" height="165" rx="6" fill="transparent" stroke="none" stroke-width="1" /><text x="1176" y="380" text-anchor="start" font-size="20" font-weight="690" fill="#102b46" letter-spacing="0" class="">12 种发现通道</text><text x="1574" y="379" text-anchor="end" font-size="16" font-weight="540" fill="#415d74" letter-spacing="0" class="">两条路径均可调用</text><text x="1176" y="412" text-anchor="start" font-size="16.6" font-weight="680" fill="#00776f" letter-spacing="0" class="">内容</text><text x="1250" y="412" text-anchor="start" font-size="17.2" font-weight="550" fill="#415d74" letter-spacing="0" class="">关键词、语义、经验</text><path d="M1176 422H1575" stroke="#e2ecf1" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><text x="1176" y="444" text-anchor="start" font-size="16.6" font-weight="680" fill="#00776f" letter-spacing="0" class="">系统</text><text x="1250" y="444" text-anchor="start" font-size="17.2" font-weight="550" fill="#415d74" letter-spacing="0" class="">特征、结构、关系</text><path d="M1176 454H1575" stroke="#e2ecf1" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><text x="1176" y="476" text-anchor="start" font-size="16.6" font-weight="680" fill="#00776f" letter-spacing="0" class="">联想</text><text x="1250" y="476" text-anchor="start" font-size="17.2" font-weight="550" fill="#415d74" letter-spacing="0" class="">条件、角色、跨域</text><path d="M1176 486H1575" stroke="#e2ecf1" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><text x="1176" y="508" text-anchor="start" font-size="16.6" font-weight="680" fill="#00776f" letter-spacing="0" class="">质疑</text><text x="1250" y="508" text-anchor="start" font-size="17.2" font-weight="550" fill="#415d74" letter-spacing="0" class="">缺口、反例、假设</text></g><g class="edge" data-edge="channels candidates"><path d="M1375 523V544" stroke="#128a81" fill="none" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#tl)" stroke-dasharray="none" /></g><g class="node" role="button" aria-label="候选知识与适用性核验，查看机制与边界" tabindex="0" data-id="candidates" style="--key:#128a81"><rect x="1168" y="544" width="415" height="103" rx="10" fill="none" stroke="#128a81" stroke-width="3.2" class="ring"/><rect x="1171" y="547" width="409" height="97" rx="7" fill="transparent" stroke="none" stroke-width="1" /><rect x="1171" y="547" width="409" height="97" rx="8" fill="#e8f6f3" stroke="none" stroke-width="1" /><g transform="translate(1187,563) scale(0.9583333333333334)" fill="none" stroke="#00776f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 4H22L14.5 12.5V20L9.5 22V12.5L2 4Z"/></g><text x="1221" y="582" text-anchor="start" font-size="19" font-weight="700" fill="#095955" letter-spacing="0" class="">候选知识</text><text x="1562" y="581" text-anchor="end" font-size="16" font-weight="600" fill="#00776f" letter-spacing="0" class="">去重 · 核对角色 · 查反例</text><g data-bind="candidateText"><text x="1187" y="620" text-anchor="start" font-size="17.7" font-weight="620" fill="#102b46" letter-spacing="0" class="">召回“旧结果与当前上下文失配”模式</text></g></g><g class="edge" data-edge="candidates eligibility"><path d="M1376 664V706" stroke="#128a81" fill="none" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#tl)" stroke-dasharray="none" /><text x="1393" y="692" text-anchor="start" font-size="16.4" font-weight="600" fill="#00776f" letter-spacing="0" class="">摘要 → 正文 → 原始依据</text></g><g class="node" role="button" aria-label="证据资格与适用边界，查看机制与边界" tabindex="0" data-id="eligibility" style="--key:#128a81"><rect x="1149" y="707" width="454" height="184" rx="14" fill="none" stroke="#128a81" stroke-width="3.2" class="ring"/><rect x="1152" y="710" width="448" height="178" rx="11" fill="transparent" stroke="none" stroke-width="1" /><rect x="1152" y="710" width="448" height="178" rx="10" fill="#eff8f6" stroke="#9ecfc5" stroke-width="1.5" /><text x="1173" y="746" text-anchor="start" font-size="19" font-weight="720" fill="#00776f" letter-spacing="0" class="num">05</text><text x="1211" y="746" text-anchor="start" font-size="23" font-weight="720" fill="#102b46" letter-spacing="0" class="">证据资格</text><text x="1577" y="745" text-anchor="end" font-size="16.6" font-weight="530" fill="#415d74" letter-spacing="0" class="">版本 · 对象 · 条件 · 冲突</text><text x="1175" y="785" text-anchor="start" font-size="16.8" font-weight="570" fill="#415d74" letter-spacing="0" class="">模式必要条件</text><g data-bind="gate0"><text x="1575" y="785" text-anchor="end" font-size="17.2" font-weight="550" fill="#102b46" letter-spacing="0" class="">旧结果是否可达尚未证实</text></g><path d="M1175 798H1577" stroke="#cfe2de" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><text x="1175" y="823" text-anchor="start" font-size="16.8" font-weight="570" fill="#415d74" letter-spacing="0" class="">验收规则</text><g data-bind="gate1"><text x="1575" y="823" text-anchor="end" font-size="17.2" font-weight="550" fill="#102b46" letter-spacing="0" class="">未定义关闭的生效语义</text></g><path d="M1175 836H1577" stroke="#cfe2de" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><text x="1175" y="861" text-anchor="start" font-size="16.8" font-weight="570" fill="#415d74" letter-spacing="0" class="">使用范围</text><g data-bind="gate2"><text x="1575" y="861" text-anchor="end" font-size="17.2" font-weight="690" fill="#00776f" letter-spacing="0" class="">可提问，暂不能判错</text></g></g><g class="edge" data-edge="eligibility use"><path d="M1149 797H1110" stroke="#128a81" fill="none" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#tl)" stroke-dasharray="none" /></g><g class="node" role="button" aria-label="动态上下文与测试决策，查看机制与边界" tabindex="0" data-id="use" style="--key:#128a81"><rect x="470" y="707" width="640" height="184" rx="14" fill="none" stroke="#128a81" stroke-width="3.2" class="ring"/><rect x="473" y="710" width="634" height="178" rx="11" fill="transparent" stroke="none" stroke-width="1" /><rect x="473" y="710" width="634" height="178" rx="11" fill="#fff" stroke="#8bbeb6" stroke-width="1.5" /><g transform="translate(495,728) scale(0.9166666666666666)" fill="none" stroke="#00776f" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 7L12 2L22 7L12 12Z M2 12L12 17L22 12 M2 17L12 22L22 17"/></g><text x="527" y="746" text-anchor="start" font-size="19" font-weight="690" fill="#00776f" letter-spacing="0" class="">交给 C、D 的动态上下文</text><g data-bind="outcome"><text x="1083" y="745" text-anchor="end" font-size="18.5" font-weight="680" fill="#ab500d" letter-spacing="0" class="">待核实</text></g><text x="496" y="785" text-anchor="start" font-size="17.4" font-weight="610" fill="#415d74" letter-spacing="0" class="">带入依据</text><g data-bind="use0"><text x="611" y="785" text-anchor="start" font-size="17.8" font-weight="580" fill="#102b46" letter-spacing="0" class="">需求原句和跨域案例，保留未证实的前提</text></g><path d="M496 798H1082" stroke="#e2eaee" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><text x="496" y="823" text-anchor="start" font-size="17.4" font-weight="610" fill="#415d74" letter-spacing="0" class="">设计改变</text><g data-bind="use1"><text x="611" y="823" text-anchor="start" font-size="17.8" font-weight="580" fill="#102b46" letter-spacing="0" class="">增加关闭再开启、无新手势的对照场景</text></g><path d="M496 836H1082" stroke="#e2eaee" fill="none" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"  stroke-dasharray="none" /><text x="496" y="861" text-anchor="start" font-size="17.4" font-weight="610" fill="#415d74" letter-spacing="0" class="">判定边界</text><g data-bind="use2"><text x="611" y="861" text-anchor="start" font-size="17.8" font-weight="580" fill="#102b46" letter-spacing="0" class="">先确认旧结果能否到达，再询问是否应撤销</text></g></g><g class="edge" data-edge="use feedback"><path d="M470 797H431" stroke="#ca6818" fill="none" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#or)" stroke-dasharray="6 5" /></g><g class="node" role="button" aria-label="评审反馈与独立评估，查看机制与边界" tabindex="0" data-id="feedback" style="--key:#ca6818"><rect x="37" y="707" width="394" height="184" rx="14" fill="none" stroke="#ca6818" stroke-width="3.2" class="ring"/><rect x="40" y="710" width="388" height="178" rx="11" fill="transparent" stroke="none" stroke-width="1" /><rect x="40" y="710" width="388" height="178" rx="10" fill="#fff7ea" stroke="#e7b77a" stroke-width="1.5" /><g transform="translate(61,728) scale(0.9166666666666666)" fill="none" stroke="#ab500d" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3.5 8A9 9 0 0 1 19.5 7L21 10M21 4V10H15M20.5 16A9 9 0 0 1 4.5 17L3 14M3 20V14H9"/></g><text x="93" y="746" text-anchor="start" font-size="19" font-weight="690" fill="#ab500d" letter-spacing="0" class="">反馈与修订</text><text x="405" y="746" text-anchor="end" font-size="16.2" font-weight="560" fill="#ab500d" letter-spacing="0" class="">由 E / 06 负责</text><text x="61" y="785" text-anchor="start" font-size="17.3" font-weight="530" fill="#102b46" letter-spacing="0" class="">记录哪条知识改变了哪项测试判断</text><text x="61" y="822" text-anchor="start" font-size="17.3" font-weight="530" fill="#102b46" letter-spacing="0" class="">定位遗漏在正文、特征还是发现入口</text><text x="61" y="859" text-anchor="start" font-size="17.3" font-weight="530" fill="#102b46" letter-spacing="0" class="">独立评测与审核通过后，按版本更新</text></g><g class="edge" data-edge="feedback store entries"><path d="M236 708V666" stroke="#ca6818" fill="none" stroke-width="2.5" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#or)" stroke-dasharray="6 5" /><text x="253" y="692" text-anchor="start" font-size="16.5" font-weight="630" fill="#ab500d" letter-spacing="0" class="">审核后修订</text></g><rect x="40" y="911" width="1560" height="68" rx="10" fill="#132f49" stroke="none" stroke-width="1" /><g transform="translate(60,933) scale(1.0)" fill="none" stroke="#77e1cb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6H6M10 6H22M2 18H14M18 18H22M2 12H12 M16 12H22"/><circle cx="8" cy="6" r="2"/><circle cx="14" cy="12" r="2"/><circle cx="16" cy="18" r="2"/></g><text x="96" y="954" text-anchor="start" font-size="20" font-weight="700" fill="#fff" letter-spacing="0" class="">发现实验</text><text x="214" y="954" text-anchor="start" font-size="16" font-weight="520" fill="#bbd1dd" letter-spacing="0" class="">手势开门  /  示例</text><g class="k-option" data-kstate="0" tabindex="0" role="button" aria-pressed="false" aria-label="只用原词检索"><rect x="395" y="923" width="191" height="44" rx="6" fill="#23455f" stroke="#54758d" stroke-width="1.1" /><text x="410" y="951" text-anchor="start" font-size="15.5" font-weight="680" fill="#77e1cb" letter-spacing="0" class="">01</text><text x="438" y="952" text-anchor="start" font-size="17.3" font-weight="570" fill="#fff" letter-spacing="0" class="">只用原词检索</text></g><g class="k-option" data-kstate="1" tabindex="0" role="button" aria-pressed="true" aria-label="加入结构推荐"><rect x="599" y="923" width="204" height="44" rx="6" fill="#23455f" stroke="#54758d" stroke-width="1.1" /><text x="614" y="951" text-anchor="start" font-size="15.5" font-weight="680" fill="#77e1cb" letter-spacing="0" class="">02</text><text x="642" y="952" text-anchor="start" font-size="17.3" font-weight="570" fill="#fff" letter-spacing="0" class="">加入结构推荐</text></g><g class="k-option" data-kstate="2" tabindex="0" role="button" aria-pressed="false" aria-label="证实旧结果可达"><rect x="816" y="923" width="224" height="44" rx="6" fill="#23455f" stroke="#54758d" stroke-width="1.1" /><text x="831" y="951" text-anchor="start" font-size="15.5" font-weight="680" fill="#77e1cb" letter-spacing="0" class="">03</text><text x="859" y="952" text-anchor="start" font-size="17.3" font-weight="570" fill="#fff" letter-spacing="0" class="">证实旧结果可达</text></g><g class="k-option" data-kstate="3" tabindex="0" role="button" aria-pressed="false" aria-label="补充撤销规则"><rect x="1053" y="923" width="228" height="44" rx="6" fill="#23455f" stroke="#54758d" stroke-width="1.1" /><text x="1068" y="951" text-anchor="start" font-size="15.5" font-weight="680" fill="#77e1cb" letter-spacing="0" class="">04</text><text x="1096" y="952" text-anchor="start" font-size="17.3" font-weight="570" fill="#fff" letter-spacing="0" class="">补充撤销规则</text></g><g class="k-option" data-kstate="4" tabindex="0" role="button" aria-pressed="false" aria-label="反例 · 旧任务已排空"><rect x="1294" y="923" width="285" height="44" rx="6" fill="#23455f" stroke="#54758d" stroke-width="1.1" /><text x="1309" y="951" text-anchor="start" font-size="15.5" font-weight="680" fill="#77e1cb" letter-spacing="0" class="">05</text><text x="1337" y="952" text-anchor="start" font-size="17.3" font-weight="570" fill="#fff" letter-spacing="0" class="">反例 · 旧任务已排空</text></g></g></svg></div>
+  </div>
+  <button class="escape" id="restore"><svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M9 4H4V9M15 4H20V9M20 15V20H15M9 20H4V15"/></svg>退出沉浸</button>
+  <aside hidden id="panel" aria-label="架构说明">
+    <div class="paneltop"><strong id="eyebrow"></strong><button id="close" aria-label="关闭详情" title="返回全景 (Esc)"><svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" fill="none" aria-hidden="true"><path d="M5 5L19 19M5 19L19 5"/></svg></button></div>
+    <div class="panelbody" id="detail" aria-live="polite"></div>
+    <div class="panelfoot" id="foot"></div>
+  </aside>
+  <nav class="phone" id="phone" aria-label="按模块阅读"></nav>
+ </main>
+</div>
+<script>
+// The diagram remains readable without scripts. The records below describe the design, not a deployed system.
+const modules = {
+skills:['薄 Skills 与测试设计 Harness','task','01、03',
+ '测试团队维护任务阶段与完成条件。模型在阶段内判断该查什么、使用何种方法、何时需要补充证据。',
+ '把“查找能通过现有用例的错误行为”写成可复用动作。车型限制、业务门槛和具体例外放入有适用范围的知识。',
+ '比较增加或移除某条指令后的独有发现、误判和评审时间。只在特定业务成立的做法按需加载。',
+ '一条有依据的测试判断，以及还无法解决的分歧。','llm knowledge learn'],
+input:['项目材料','task','01、02',
+ '从测试团队已经能够取得的材料开始。文件与已授权的企业接口共用同一套来源定位方式。',
+ '保留文档版本、页码、图片区域、表头、单元格与公式。OCR 提取文字后，箭头、颜色和空间关系仍需另行核实。',
+ '空白单元格可能表示沿用上行，也可能表示未知或不支持。保留原表和疑问，避免直接补值。',
+ '资料清单、可定位的原文，以及无法可靠解析的部分。','model tools guard'],
+model:['需求与证据','task','02、05',
+ '把需求原文、业务解释和待证假设分开。用主体、关系、条件、效果与观测描述一项行为。',
+ '“提交后用户可离开页面”只说明离开被允许。后台是否异步完成、离开是否取消任务，还要查其他材料。',
+ '明确存在、有依据的不存在、未知和冲突分开记录。适用范围、证据性质和命题真假也应分开。',
+ '保留原文位置的需求条目、对象关系和澄清问题。','input meaning risk'],
+risk:['失效推演','task','05、07',
+ '把特征绑定到同一操作或真实存在的影响路径上。只有“异步、可取消、多用户”三个标签，无法确定同一项任务可被取消。',
+ '沿着成立条件、事件顺序、失效机制、业务后果与可观测差异逐项推演。寻找能推翻风险假设的结构差异。',
+ '旧结果可以被历史任务独立归档。如果旧结果确实无法参与当前决策，应撤回相应的误执行路径。',
+ '带适用条件、反例与剩余未知的风险假设。','model context test'],
+test:['场景与判据','task','07、08',
+ '构造让两种解释给出不同结果的最小事件序列。把风险、测试数据、步骤、观测点、可用依据和优先级连起来。',
+ '在资格检查前后分别改变一项条件。记录真实执行点的状态，以及受理、决策、执行和反馈之间的关系。',
+ '一次请求只在日志中出现，无法证明动作成功。证据不足时应指出缺少哪一项观测。',
+ '可执行用例、条件性预期和观测需求。','risk context review'],
+review:['质疑与评审','task','03、07、08',
+ '先提出一个可能通过全部已有用例的错误行为，再看现有证据能否识别它。评审人核对场景、规则和例外。',
+ '例如页面在控制器受理请求后就显示成功。只查看页面的用例可能全部通过，需要核对实际执行。',
+ '可以用新的上下文独立质疑。同一模型仍有共同偏差，业务争议由责任人裁定。',
+ '确认结论、修订理由、证据缺口和剩余风险。','test context output'],
+output:['可追溯交付','task','02、08',
+ '一条测试判断应当能回到原文，说明为什么值得测、能触发哪种错误、什么证据足以判定。',
+ '追溯路径连接需求、规则或疑问、风险、场景、判据和证据。分别记录已关联、能触发、能判断和已执行。',
+ '规则尚未确定的场景可以提前设计。正式验收预期保持待定，已确认的部分可以继续推进。',
+ '问题清单、特性分析、风险策略、用例、追溯矩阵与评审记录。','review learn guard'],
+knowledge:['企业知识怎样组织','knowledge','04',
+ '知识正文保留适用范围、证据和反例。索引维护专家何时会想起它的线索。一条知识可以有多个发现入口。',
+ '维护、检索、理解具有不同粒度。一条能独立修订的规则，使用时可能必须同时读取两个例外和一份术语定义。',
+ '历史记录可以说明当时发生了什么。验收应核对当前项目、角色、版本和批准状态。过期资料保留历史适用期。',
+ '六层职责从原始资料、证据事实、领域语义、规律经验延伸到知识发现与知识应用。','meaning query push context'],
+meaning:['共同语义如何连接不同领域','knowledge','05',
+ '让新需求和旧经验都能表达“谁在什么条件下，依据哪个状态做了什么”。十八类候选语义对象和有方向的关系支撑特征比较。',
+ '诊断扫描时切车再切回，手势识别时关闭再开启。两者都可能恢复原值，但业务已进入新一轮。应分别检查发起轮次、使用时刻与归属。',
+ '特征须绑定对象、关系、适用条件和原文。只有当旧结果能到达并且依赖原上下文，跨轮次风险才值得继续推演。',
+ '一组可核查的特征断言。下列维度按需使用，允许发现词表之外的新特征。','knowledge model push context'],
+query:['模型主动查询','knowledge','06',
+ '模型已知道自己缺少哪个答案时，可从原句、别名、接口标识和具体问题出发，逐层查到原始依据。',
+ '先找目录或摘要，按信息增量选正文，最后核对原始证据。还应查询会推翻已有理解的例外与反证。',
+ '找不到记录，无法证明该规则或风险不存在。必要时写明查询范围、应由谁确认、答案将影响什么测试。',
+ '有出处的候选资料，或明确的问题与缺口。','meaning push context'],
+push:['知识怎样主动推荐','knowledge','06',
+ '即使模型没有问到“旧结果晚到”，知识侧也可以根据“重开”“可切换对象”“中途退出”等弱信号召回相似机制。',
+ '正文保存机制，发现入口保存直接线索、间接线索、角色关系、潜在查询和排除条件。候选还要通过适用性检查。',
+ '“关闭”单独出现时证据很弱。须确认在途任务、上下文依赖和影响路径。检索命中不会提高原知识的证据等级。',
+ '跨域模式、待验证条件与反例。十二种通道由主动查询和条件推荐共同使用。','meaning knowledge query context'],
+context:['证据资格与动态上下文','knowledge','04、06',
+ '先在授权范围内检索，再核对版本、业务对象、规则时效与证据类型。只有满足条件的依据才能支持相应结论。',
+ '规范可支持应有行为，运行记录只支持某次观测，案例可以启发风险。确认适用后，按当前阶段装配必要正文、例外和出处。',
+ '确认前提缺失时转成澄清问题。适用资料互相冲突时保留双方。反例足以推翻某条路径时撤回或限缩它。',
+ '记录知识实际改变的场景、判据或问题，便于复盘其贡献。','query push risk test review'],
+learn:['记忆、归因与独立评测','feedback','09、10',
+ '保留任务输入、初稿、专家终稿、实际缺陷和修改原因。优先询问专家看到了哪个细节，才想起这条经验。',
+ '沿着事实是否存在、特征有无提取、候选是否召回、是否进入上下文、是否正确使用、能否执行和判定逐层定位。',
+ '用历史当时可见的材料回放。把后来的缺陷、答案和衍生检索词留在独立评测侧，检查增益、误报和旧任务退化。',
+ '明确改哪类资产、适用于哪里以及如何检验的修订候选。','output release skills'],
+release:['审核、发布与回退','feedback','09、10',
+ '按版本审核改进候选。通过后只更新相应资产，保留旧版本、发布范围和回退条件。',
+ '知识正文补事实与反例。特征体系改进表达能力。发现入口补联想线索。Skills 提炼反复有效的思考动作。',
+ '一次专家补充可能来自刚获知的新事实。模型推断的动机需要确认。反复引用同一假设不能证明它正确。',
+ '通过审核的版本进入后续任务。尚未通过的内容继续保留候选身份。','knowledge meaning push skills'],
+runtime:['OpenCode 运行环境','foundation','01、03',
+ '优先复用现有会话和工具调用能力。测试团队掌握阶段、证据、知识、上下文、纠错与评测。',
+ '每次任务保存输入版本、工具结果和阶段产物。独立理解、补充知识、单独质疑可以用同一个文字模型分步组织。',
+ '具体权限隔离和会话恢复能力需要按企业版本确认。保留直接接入模型 API 的可能性。',
+ '受控的任务运行记录。','skills llm tools'],
+llm:['GLM-5.3 文字模型','foundation','01、03',
+ '承担文本理解、候选特征抽取、联想、举反例与解释判断。模型可以选择分析方向，企业规则仍需证据支持。',
+ '先独立分析，随后再加载相似经验，最后比较新知识究竟改变了什么。任务上下文按阶段取舍。',
+ '模型目前按文字输入设计。图片中的流程、图例和关系须先可靠转写。真实能力以企业任务评测为准。',
+ '可由原始材料和业务责任人复核的候选结论。','skills model context'],
+tools:['确定性工具','foundation','01、02、03',
+ '文件解析、OCR 辅助转写、精确检索、配置约束、组合计算、结构校验和导出可分开接入。',
+ '从文件读到规则和从企业 MCP 接口查询规则，都应返回原句、位置、版本和范围。',
+ 'OCR 字符识别无法保证图形分支和箭头关系正确。材料中的未知与冲突不得被默默抹去。',
+ '可复现的工具结果、来源定位和异常清单。','input runtime guard'],
+guard:['权限、版本与业务责任','foundation','01、04、10',
+ '保护原始项目权限，限制跨项目可用内容。状态、授权和版本不应被相似度排序抵消。',
+ '分别保留规则何时起效、团队何时获知。回看历史设计时，按当时真实可见的信息评估。',
+ '高影响结论缺少适用规则时，应保留待审状态。正式验收条件和风险接受由责任人确认。',
+ '权限范围、版本快照、审核记录和可追溯决策。','query context review release']
+};
+const lists={
+ knowledge:['概念','事实','关系','规则','行为','决策','经验','模式','方法','判据','反例','未知问题'],
+ meaning:['A 主体与归属','B 状态与生命周期','C 时间与事件','D 数据与信息','E 交互与协作','F 资源与并发','G 决策与反馈','H 环境与变化'],
+ query:['关键词','语义','系统特征','交互结构','适用条件','关联关系','历史经验','知识缺口','反例','错误假设','角色视角','跨域类比'],
+ learn:['事实缺失 → 补知识','线索遗漏 → 改索引','理解错误 → 补边界','方法缺失 → 改 Skill']
+};
+lists.push=lists.query;
+const titles={skills:'薄 Skills',model:'需求与证据',input:'项目材料',risk:'失效推演',test:'场景与判据',review:'质疑评审',output:'可追溯交付',knowledge:'企业知识',meaning:'共同语义',query:'主动查询',push:'条件推荐',context:'证据资格',learn:'持续学习',release:'审核与发布',llm:'文字模型',tools:'工具',runtime:'运行环境',guard:'企业治理'};
+const kinds={task:'测试设计',knowledge:'知识发现',feedback:'持续学习',foundation:'运行与治理'};
+
+const topics=[
+ {name:'隔空开门',example:'支持手势开门，用户可随时关闭并重新开启功能。',question:'切换假设，比较不同结论',
+  variants:[
+   ['规则尚未定义','关闭语义待澄清','暂不设唯一预期','不能先写“绝不允许开门”。需确认关闭何时生效、在途意图是否撤销、已批准的操作能否继续。','记录旧意图的归属和实际效果，交付两套解释及澄清问题。'],
+   ['规则要求全部撤销','关闭撤销旧意图','两处均不得执行','假设已批准规则明确要求关闭生效时撤销所有尚未执行的意图。两次扰动中，旧手势单独导致开门都违反该规则。','观察旧请求是否继续下发，以及车门是否发生过短暂动作。'],
+   ['按获准时刻区分','核对获准时点','已获准才可能继续','假设规则只许可关闭前已经获准的任务继续。第一处暂停时尚未获准，不能据旧手势开门。第二处已获准，还要复核其他条件。','保持其他允许条件不变，分别在获准前、获准后暂停。允许继续与必须执行是两项不同要求。'],
+   ['证据确认已排空','排除晚到路径','改查排空与回执','假设设计与观测均已证明，关闭回执前所有旧任务都已终止，且不存在下游在途请求。这条跨轮次误执行假设应撤回。','改测排空时能否重开、回执是否早于真正终止。单有一个“已关闭”提示仍不足以排除风险。']
+  ],
+  steps:[
+   ['识别文中没有写出的条件','原文只许可开关功能。模型先保留原句，提出一个可能性。第一次手势识别仍在处理时，功能已关闭又重开。','需要核实','识别、决策、执行能否跨越一次关闭？能否识别同一用户的两轮意图？'],
+   ['让诊断仪的经验浮现','诊断扫描从车辆 A 切到 B，再切回 A。第一轮结果此时才返回。模型可能没有想到搜索“诊断仪”，知识侧却能根据“恢复原值”和“仍有在途结果”推荐这条模式。','迁移条件','对象再次同名不等于仍属同一业务轮次。只有早先结果仍能到达并参与当前决策，类比才有用。'],
+   ['检验经验能支持什么结论','旧报告能否归档与旧手势能否触发开门，涉及不同后果。诊断经验提供提问方向。改变下面的业务条件，观察图上判据与评审结论的变化。','规则资格','可用规范支持应有行为，历史案例提供假设，系统观测说明实际发生了什么。'],
+   ['把暂停点移到获准前后','第一轮在识别后、获准前暂停。第二轮在获准后、物理执行前暂停。两轮都关闭再开启，不再产生新手势，随后恢复处理。','怎样判定','同时看意图轮次、获准时刻、开关回执、控制请求、执行反馈与实际门状态。只有最终门位，可能漏掉短暂误开。'],
+   ['从遗漏追到该改的资产','假设专家补充了关闭后重开的场景。先问专家看到哪个细节才想起它，再核对候选和上下文，找出最早的遗漏。','独立复核','若已有旧结果模式但未召回，先补充“重开、恢复原值”等入口。在未见任务中检查增益，也要验证仅归档历史任务的反例。审核通过后再发布。']
+  ]
+ },
+ {name:'定时报表',example:'管理员在今天 18:00 创建任务，明早 09:00 向项目全体成员发送最新报表。',question:'假设收件人集合在何时确定？',
+  variants:[
+   ['尚未定义','收件范围待澄清','列出两套候选集合','开始时成员为甲乙。晚上丙加入，随后乙退出。“全体成员”可能指创建时的甲乙，也可能指发送时的甲丙。','固定发送权限和报表内容，先只改变成员。两种输出都要保留，等规则裁决。'],
+   ['创建时','按创建时快照','候选收件人甲乙','假定成员在创建时冻结，甲乙进入本批候选名单。乙当前是否仍能接收内容，还取决于单独的授权与保密规则。','比较创建快照与本批实际选人结果。另查退组后授权，不把入选名单直接当作可以读取。'],
+   ['发送时','按发送时快照','候选收件人甲丙','假定整批在次日 09:00 取成员快照。乙已退组，丙已加入，本批候选名单应为甲丙。','记录批次快照和投递明细。发送内容版本与授权是另外两项决定。'],
+   ['逐人投递时','每次投递前核实','增加批中变更用例','若规则要求每次投递前复核，就必须把退组事件移到两个收件人的投递之间。只在任务启动前改变成员无法区分这一策略和批次快照。','先投递给甲，再让下一位收件人退出。在其投递前检查资格读取时间、最终投递结果和访问记录。']
+  ],
+  steps:[
+   ['把“最新”和“全体”拆开','创建与发送相隔一夜。其间丙加入、乙退出，报表由 V1 更新到 V3，管理员的发送权限还可能被撤销。三个决定未必在同一时刻作出。','待核实的对象','谁是收件人、内容选哪个版本、发送权限是否有效。分别标注决定时刻和生效时刻。'],
+   ['从预约付款发现绑定时刻','预约付款也会在任务创建后等待。期间委托、账户或权限可能变化。把角色与事件顺序映射到报表任务，就能提出发送前是否复核资格的问题。','迁移边界','付款的授权策略不能直接决定报表名单。能迁移的是对“何时确定取值”的追问。'],
+   ['选择真正有资格的依据','候选知识包括定时任务设计、审批规范、成员变更历史和旧版实现。先核对适用版本与对象，再区分目标行为、实现说明和观测。','规则资格','成员名单、读取权限与实际投递是三个问题。不能把某个时刻的成员集合直接当作内容访问许可。'],
+   ['设计能区分规则的对照','保持发送人权限和报表内容不变，只变更成员。再分别只改版本、只撤销授权。若一次改变全部条件，权限拒绝可能遮住另两项错误。','怎样判定','同时核查成员快照、内容版本标识、每次资格检查与投递结果。附件已送达和受控链接可访问的业务效果不同。'],
+   ['把追问方法迁移到其他业务','如果专家反复在预约付款、内容推送和 AI 代发中追问“哪个时刻取值”，可评估把绑定时刻作为关系属性或独立特征。','独立复核','使用无延迟、资格不变的负例检查误推荐。若只缺一条业务事实，优先补资料，避免无故改动所有任务的 Skill。']
+  ]
+ }
+];
+const pathGroups=[
+ [['skills','input','model'],['meaning','tools','llm']],
+ [['knowledge','model','meaning','query','push'],['context','llm']],
+ [['query','push','context'],['review','risk','test','guard']],
+ [['risk','test','review','output'],['model','context','guard']],
+ [['output','learn','release'],['skills','knowledge','meaning','query','push']]
+];
+const caseMap=[
+ {input:['手势开门需求','允许关闭后重开'],model:['开关许可已明确','在途任务尚待确认'],risk:['开 → 关 → 再开启','旧意图可能误触发'],test:['在获准前后分别暂停','比较请求与物理动作'],review:['核实关闭生效时刻','排除其他动作来源'],output:['交付 G-01 对照场景','列明判据依据与缺口'],query:['查询关闭与撤销规则','哪一刻算关闭生效？'],push:['由“恢复原值”联想到','诊断旧结果跨轮次晚到']},
+ {input:['定时发送需求','向全体发送最新报表'],model:['创建与执行分离','成员可能在期间变化'],risk:['成员集合可能已过期','报表版本与权限分离'],test:['固定内容和发送权限','只改变成员集合'],review:['识别不同绑定时刻','投递与访问分别取证'],output:['收件人对照场景','列明其他授权前提'],query:['查询成员快照与投递规范','何时选定收件人？'],push:['从预约付款类比到报表','创建后，资格可能变化']}
+];
+const reportLabels={'跨域类比':'跨域类比','A → B → A':'创建 → 执行','诊断扫描':'预约付款','车 A':['委托','执行'],'车 B':'撤权','手势开门':'定时报表','开启':['排程','发送'],'关闭':'退组','旧结果晚到':'何时取值','状态恢复，轮次可能已变':'创建后，资格可能变化','先核实旧结果是否仍会被使用':'核实每项决定的绑定时刻'};
+
+const families=[
+ ['主体结构、身份归属、意图与效果的基数、裁决权','授权人在附近，另一人做手势。产品是否允许代操作？'],
+ ['历史依赖、状态分布、生命周期关系、转换与可逆性','页面关闭时，是停止等待、终止任务，还是只改变展示位置？'],
+ ['时间语义、顺序与因果、有效窗口、频率与采样','执行时已过截止时间，先前的有效资格还算数吗？'],
+ ['表示与精度、有效性与新鲜度、来源与转换、一致性与完整性','库存为零，还是未取得真实测量值？逐笔舍入与汇总舍入是否等价？'],
+ ['协作拓扑、交互语义、投递与确认、依赖边界','回执确认了收到、受理，还是实际执行？分支部分成功时由谁汇总？'],
+ ['资源属性、并发竞争、规模与语义、容量与恢复','离线积压的命令在恢复后集中执行，哪些已经过期？'],
+ ['决策类型、控制与反馈、外部效果、可观察与可判定性','如果短暂误动作后恢复原位，最终快照还能检出错误吗？'],
+ ['环境切换、版本与配置演进、授权与信任变化、故障与恢复','客户端超时后，服务端究竟未执行、已执行，还是结果暂时未知？']
+];
+const featuresHTML=()=>'<h3>8 组候选特征 · 展开查看 32 个维度</h3>'+families.map(([dims,eg],i)=>'<details><summary>'+lists.meaning[i]+'</summary><p>'+dims+'</p><div class="eg">'+eg+'</div></details>').join('');
+const navGroups=[['01','测试设计','skills input model risk test review output'],['02 – 05','知识发现','knowledge meaning query push context'],['06','持续学习','learn release'],['基础','运行与治理','runtime llm tools guard']];
+
+
+const dimensions=[["A1 主体结构", "有几方参与，能否由不同人完成？", "授权人在场，另一人操作"], ["A2 身份与归属", "什么标识能区分对象、账户与轮次？", "同名文件属于两个租户"], ["A3 意图、事件与效果基数", "一次意图对应多少事件和实际效果？", "一次手势产生连续多帧"], ["A4 权威来源与决策权", "多方结论不同时由谁裁决？", "云端撤权，终端仍有授权缓存"], ["B1 状态与历史依赖", "相同输入的含义是否取决于历史？", "首次确认与重复确认"], ["B2 状态分布", "谁持有副本，哪个状态可作为依据？", "离线编辑后重连"], ["B3 生命周期关系", "一方结束时，另一方是否继续？", "页面关闭，后台任务仍在运行"], ["B4 转换与可逆性", "回到原值，过去的效果能否消除？", "退款保留了原支付历史"], ["C1 时间语义", "截止时间按发起、受理还是生效计算？", "截止前提交，截止后入账"], ["C2 顺序与因果", "哪些先后关系有因果依据？", "时钟有偏差，日志先后失真"], ["C3 有效期与窗口", "资格要在何时或多长时间内成立？", "请求有效，执行时凭证已过期"], ["C4 频率、连续性与采样", "连续输入怎样形成离散事件？", "两次采样间出现短暂越界"], ["D1 表示与精度", "单位、编码、舍入在哪一步改变？", "分项舍入与汇总舍入"], ["D2 有效性与新鲜度", "值能否代表当前真实状态？", "库存为零与库存查询失败"], ["D3 来源与转换", "谁生成、融合、校正或截断了数据？", "显示值经过滤波与取整"], ["D4 一致性与完整性", "相关字段是否来自同一快照？", "数值已刷新，有效位仍是旧值"], ["E1 协作拓扑", "哪些分支汇聚后才算完成？", "批量发送仅部分收件人成功"], ["E2 交互方式与语义", "传递的是命令、通知还是采样？", "重复扣款请求与周期心跳"], ["E3 投递与确认", "回执确认收到、受理还是完成？", "已执行，回执在途中丢失"], ["E4 依赖边界", "是否跨进程、网络、组织或信任域？", "外部服务独立升级接口"], ["F1 资源属性", "资源共享吗？有使用时限吗？", "两个特性共用同一摄像头"], ["F2 并发与竞争", "调换操作次序能否改变结果？", "先撤销后批准与先批准后撤销"], ["F3 规模与语义", "数量变化何时改变功能结果？", "翻页期间新增记录导致遗漏"], ["F4 容量与恢复", "积压消退后，旧任务是否仍有效？", "重连后集中处理过时操作"], ["G1 决策类型", "判断来自规则、概率、人还是组合？", "识别置信度与人工复核"], ["G2 控制与反馈", "反馈有多迟，多个控制源怎样仲裁？", "自动扩缩容反复调节"], ["G3 外部效果", "行为一旦发生，能否真正撤回？", "邮件发出后可能已经被阅读"], ["G4 可观察与可判定", "不同真实过程能否产生同一观测？", "短暂误动作后恢复原位"], ["H1 环境变化", "环境变化会影响当前任务吗？", "前后台切换、网络漫游"], ["H2 版本与配置演进", "进行中的任务沿用哪版规则？", "跨版本订单与税率变化"], ["H3 授权与信任变化", "谁在何时仍具有操作资格？", "管理员被撤权，任务尚未执行"], ["H4 故障与恢复", "中断后能否区分失败与结果未知？", "客户端超时，服务端可能已完成"]],channels={"关键词": ["原句、术语、别名、对象标识", "精确命中接口、规则和版本"], "语义": ["同一含义的不同说法", "找到不同团队的同义表述"], "特征": ["分布、时间窗、生命周期、资源等", "找到没有共同产品名词的经验"], "结构": ["角色、数据流、控制流与反馈关系", "认出相同的发生过程"], "条件": ["知识自身记录的直接和间接线索", "推送模型没有主动检索的候选"], "关系": ["依赖、共享、替代、失效、例外", "发现受影响的其他特性或参与方"], "经验": ["缺陷、评审、成功与失败案例", "补充现实发生条件和观察手段"], "缺口": ["完成业务决定所必需的信息", "精确定位尚未定义的规则"], "反例": ["已有判断的相反证据", "发现误迁移、例外和过期假设"], "假设": ["能通过现有测试的假想错误行为", "找到当前设计无法识别的差异"], "角色": ["各参与方能看到和能决定什么", "识别局部成功与全局失败的差距"], "跨域": ["文字差异大但条件与结构相近的业务", "发现远处的风险模式和测试方法"]};
+const el=id=>document.getElementById(id), $=(sel,at=document)=>at.querySelector(sel), $all=(sel,at=document)=>Array.from(at.querySelectorAll(sel));
+const sheet=el('sheet'),vp=el('viewport'),map=el('map'),panel=el('panel'),detail=el('detail'),foot=el('foot'),shell=el('shell'),hint=el('hint');
+const nodes=$all('.node',el('overviewGraph')), lines=$all('.edge',el('overviewGraph')),byKey=Object.fromEntries(nodes.map(n=>[n.dataset.id,n]));
+const allText=$all('text',el('overviewGraph')), defaults=allText.map(n=>n.textContent);
+let mode='overview',current='',topic=0,step=0,choice=[0,0],zoom=1,fit=1,scale=1,full=false,drag,fromCase=false,lastNode=null;
+const narrow=()=>innerWidth<=760&&innerHeight>510||innerWidth/innerHeight<.8;
+function layout(where,amount){
+ shell.classList.toggle('enlarged',narrow()&&(amount!=null?amount>fit+.001:zoom>1.001));
+ const b=vp.getBoundingClientRect(),pad=parseFloat(getComputedStyle(vp).paddingLeft);
+ const before=sheet.getBoundingClientRect();
+ let fx=.5,fy=.5,ax=where?.[0]??b.width/2,ay=where?.[1]??b.height/2;
+ if(before.width>0){fx=(b.left+ax-before.left)/before.width;fy=(b.top+ay-before.top)/before.height;}
+ fit=Math.min((b.width-2*pad-1)/1640,(b.height-2*pad-1)/1000);
+ fit=Math.max(.08,fit);
+ if(amount!=null)zoom=amount/fit;
+ zoom=Math.min(Math.max(1,zoom),Math.max(1,3/fit));scale=fit*zoom;
+ sheet.style.width=1640*scale+'px';sheet.style.height=1000*scale+'px';
+ vp.classList.toggle('move',zoom>1.002);
+ if(zoom<=1.002){vp.scrollTop=vp.scrollLeft=0}
+ else{
+  const now=sheet.getBoundingClientRect();
+  vp.scrollLeft+=now.left-b.left+now.width*fx-ax;
+  vp.scrollTop+=now.top-b.top+now.height*fy-ay;
+ }
+ el('ratio').textContent=Math.round(scale*100)+'%';
+ el('minus').disabled=zoom<=1.002;el('plus').disabled=scale>=2.999;
+}
+function reset(){zoom=1;layout()}
+function adjust(factor,pt){layout(pt,scale*factor)}
+function toggleFull(yes=!full){
+ if(yes && mode!=='overview'&&mode!=='knowledge'){if(inK())showKnowledge();else goHome()}
+ full=yes;shell.classList.toggle('full',full);reset();
+}
+function redraw(){
+ allText.forEach((n,i)=>n.textContent=defaults[i]);
+ if(mode!=='case')return;
+ const variant=topics[topic].variants[choice[topic]];
+ const fields={...caseMap[topic]};
+ fields.review=[variant[1],variant[2]];
+ if(!topic&&choice[0]===3){
+   fields.risk=['旧结果路径已排除','转查关闭回执可信度'];fields.test=['控制终止处理的时长','观察重开与回执先后'];fields.output=['排空机制的对照场景','记录排除依据'];
+ }
+ if(topic&&choice[1]===3)fields.test=['先完成首位投递','再改变下一位资格'];
+ for(const [id,v] of Object.entries(fields)){
+  const t=$all('text',byKey[id]);v.forEach((s,i)=>t[i+1].textContent=s);
+ }
+ if(topic){
+  const count={};
+  $all('text',byKey.meaning).forEach(t=>{let k=t.textContent;const r=reportLabels[k];if(r){count[k]=count[k]||0; t.textContent=Array.isArray(r)?r[count[k]++]:r}});
+ }
+ const focus=$all('text',byKey.context);
+
+ const txt=(key,value)=>{const t=focus.find(n=>n.textContent===key);if(t)t.textContent=value};
+ txt('适用规范',!topic&&choice[0]===3?'观测证据':choice[topic]?'假定规则':'待确认规则');txt('验收判据',!topic&&choice[0]===3?'排除路径':choice[topic]?'条件性预期':'暂缓判定');
+ txt('相似经验',topic?'预约付款':'诊断扫描');
+ txt('风险假设',topic?'资格变化':'跨轮次风险');
+ txt('澄清问题',topic?'名单取值时刻':'关闭语义');
+ txt('反例成立',topic?'仅发链接':'若确认排空');
+ txt('收窄或排除',topic?'另查访问权':'排除晚到');
+}
+const clean=k=>k.replace('return-','');
+function highlight(active=[],near=[]){
+ const keys=new Set(active), all=new Set(active.concat(near));
+ nodes.forEach(n=>{
+  const k=clean(n.dataset.id);
+  n.classList.toggle('dim',keys.size>0&&!all.has(k));
+  n.classList.toggle('focus',keys.has(k)&&!n.dataset.id.startsWith('return-'));
+  n.classList.toggle('near',mode==='module'&&near.includes(k)&&!n.dataset.id.startsWith('return-'));
+ });
+ lines.forEach(g=>{
+  $all('.guide',g).forEach(n=>n.remove());
+  const path=g.dataset.edge.split(' ');
+  const on=path.some(k=>keys.has(k))&&path.filter(k=>all.has(k)).length>=2;
+  g.classList.toggle('dim',keys.size>0&&!on);
+  g.classList.toggle('on',on);
+  if(on&&!path.includes('release')&&!window.matchMedia('(prefers-reduced-motion:reduce)').matches)$all('path',g).forEach(p=>{
+   const m=p.cloneNode();m.removeAttribute('marker-end');m.setAttribute('stroke','white');m.classList.add('guide');g.appendChild(m)
+  });
+ });
+}
+function updateToolbar(){
+ switchRoot(false);
+ panel.hidden=mode==='overview';
+ const active=mode==='case';
+ el('home').setAttribute('aria-pressed',String(!active));el('cases').setAttribute('aria-pressed',String(active));
+ const hints={overview:'点击虚线框标题展开子图，点选 A–E 查看分工',scope:'按输入、输出和评审条件查看分工',module:'实线选中当前模块，虚线标出关联模块',case:'切换步骤或条件，查看判断如何变化'};
+ hint.lastChild.textContent=hints[mode];clearScope();redraw();
+}
+function goHome(){
+ if(inK())lastNode=null;
+ mode='overview';current='';fromCase=false;updateToolbar();highlight();reset();
+ if(lastNode)lastNode.focus({preventScroll:true}); lastNode=null;
+}
+function openModule(k){
+ const d=modules[k];if(!d)return;
+ fromCase=mode==='case'||fromCase;
+ if(full)toggleFull(false);
+ current=k;mode='module';updateToolbar();panel.dataset.kind=d[1];
+ el('eyebrow').textContent=kinds[d[1]]+'　/　模块说明';
+ const other=d[7].split(' ');
+ const extras=k==='meaning'?featuresHTML():lists[k]?'<ul>'+lists[k].map(n=>'<li>'+n+'</li>').join('')+'</ul>':'';
+ detail.innerHTML='<h2>'+d[0]+'</h2><p class="lead">'+d[3]+'</p><hr class="dividerline"><h3>如何工作</h3><p>'+d[4]+'</p>'+extras+'<h3>判断边界</h3><p>'+d[5]+'</p><div class="note"><b>留下什么</b><br>'+d[6]+'</div><h3>关联模块</h3><div class="refs">'+other.map(i=>'<button class="refbtn" data-go="'+i+'">'+titles[i]+'</button>').join('')+'</div><p class="ref">《AI辅助测试设计-革命》 第 '+d[2]+' 章</p>';
+ foot.innerHTML='<button data-act="back" class="back">返回全景</button><button class="primary" data-act="case">'+(fromCase?'继续推演':'查看案例')+'　→</button>';
+ const toK={knowledge:'store',meaning:'sem',query:'ask',push:'suggest',context:'eligibility',learn:'feedback'};
+ if(toK[k])detail.insertAdjacentHTML('beforeend','<button class="refbtn" data-kid="'+toK[k]+'">展开知识子架构　→</button>');
+ const owned=Object.entries(scopeDefs).find(([key,d])=>d.ids.includes(k));
+ if(owned)detail.insertAdjacentHTML('beforeend','<p class="navlabel">所属子架构</p><button class="refbtn" data-letter="'+owned[0]+'">'+owned[0]+'　'+owned[1].name+'</button>');
+ detail.scrollTop=0;highlight([k],other);reset();
+}
+function goCase(s=step,keepY=false){
+ if(full)toggleFull(false);
+ current='';mode='case';step=Math.min(4,Math.max(0,s));updateToolbar();
+ const c=topics[topic],opt=choice[topic],v=c.variants[opt],q=c.steps[step],y=detail.scrollTop;
+ panel.dataset.kind=step===4?'feedback':'knowledge';
+ el('eyebrow').textContent='案例推演　/　示意情境';
+ const choices='<div class="options two">'+c.variants.map((a,i)=>'<button aria-pressed="'+(i===opt)+'" data-option="'+i+'">'+a[0]+'</button>').join('')+'</div>';
+ let block='<h3>'+c.question+'</h3>'+choices+'<div class="'+(opt===0?'callout':'note')+'">'+v[3]+(step===3?'<br><br>'+v[4]:'')+'</div>';
+ let lead=q[1];
+ if(!topic&&opt===3&&step===3)lead='既然旧任务在关闭完成时已经排空，就把观察窗口移到关闭过程中。令识别和下游控制的终止时间不同，记录关闭回执与各环节结束的顺序。';
+ if(topic&&opt===3&&step===3)lead='在首位成员收到报表后、下一位投递前改变后者的成员资格。对照组保持成员不变。再分别考察权限和报表内容变化。';
+ detail.innerHTML='<div class="mode">'+topics.map((c,i)=>'<button aria-pressed="'+(i===topic)+'" data-topic="'+i+'">'+c.name+'</button>').join('')+'</div><div class="steps">'+c.steps.map((a,i)=>'<button class="'+(i<step?'past':'')+'" '+(i===step?'aria-current="step"':'')+' aria-label="第 '+(i+1)+' 步 '+a[0]+'" title="'+a[0]+'" data-step="'+i+'">'+['需求','发现','筛选','设计','学习'][i]+'</button>').join('')+'</div><p class="casehead">第 '+(step+1)+' 步，共 5 步</p><h2>'+q[0]+'</h2>'+(step<2?'<div class="example">“'+c.example+'”</div>':'')+'<p class="lead">'+lead+'</p>'+(step===2||step===3?block:'')+'<h3>'+q[2]+'</h3><p>'+q[3]+'</p>'+(step===4?'<p class="ref">此处演示候选如何进入审核。示例中的业务规则与评测结果均不代表真实项目。</p>':step<2?'<button class="refbtn" data-step="2">切换业务条件　→</button>':'');
+ foot.innerHTML='<button data-act="prev">'+(step?'←　上一步':'返回全景')+'</button><button class="primary" data-act="next">'+['激活经验　→','改变条件　→','查看用例　→','复盘改进　→','完成推演'][step]+'</button>';
+ detail.scrollTop=keepY?y:0;
+ let [a,n]=pathGroups[step];if(step===2)a=[...a,'review'];
+ highlight(a,n);reset();
+}
+function selectNode(n){lastNode=n;openModule(clean(n.dataset.id))}
+el('home').onclick=goHome;el('close').onclick=goHome;el('cases').onclick=()=>goCase(mode==='overview'||inK()?0:step);
+el('fit').onclick=reset;el('plus').onclick=()=>adjust(1.24);el('minus').onclick=()=>adjust(1/1.24);
+el('ratio').onclick=()=>{if(scale>.998&&scale<1.002||fit>1)reset();else layout(null,1)};
+el('expand').onclick=()=>toggleFull();el('restore').onclick=()=>toggleFull(false);
+panel.addEventListener('click',e=>{
+ const b=e.target.closest('button');if(!b)return;
+ if(handleScopeButton(b)||handleKButton(b))return;
+ const d=b.dataset,ac=d.act;
+ if(d.go){openModule(d.go);return}
+ if(d.topic!=null){topic=+d.topic;goCase(step);return}
+ if(d.option!=null){choice[topic]=+d.option;goCase(step,true);return}
+ if(d.step!=null){goCase(+d.step);return}
+ if(ac==='case')goCase(fromCase?step:0);
+ if(ac==='back'||ac==='prev'&&step===0||ac==='next'&&step===4)goHome();
+ else if(ac==='next')goCase(step+1);else if(ac==='prev')goCase(step-1);
+});
+let wasDrag=false;
+el('overviewGraph').addEventListener('click',e=>{
+ const n=e.target.closest('.node');if(wasDrag){wasDrag=false;return}
+ if(n)selectNode(n)
+});
+el('overviewGraph').addEventListener('keydown',e=>{
+ if(e.key==='Enter'||e.key===' '){let n=e.target.closest('.node');if(n){e.preventDefault();selectNode(n);el('close').focus({preventScroll:true})}}
+});
+window.addEventListener('keydown',e=>{
+ if(e.metaKey||e.altKey||e.ctrlKey)return;
+ if(e.key==='Escape'){if(full)toggleFull(false);else if(mode==='kinfo')showKnowledge();else if(inK())reset();else if(mode!=='overview')goHome();else reset()}
+ if(inK()&&/^[1-5]$/.test(e.key))changeEvidence(+e.key-1);
+ if(e.key==='+'||e.key==='=')adjust(1.25);
+ if(e.key==='-')adjust(.8);
+ if(e.key==='0')reset();
+ if(e.key.toLowerCase()==='f')toggleFull();
+ if(mode==='case'&&(e.key==='ArrowLeft'||e.key==='ArrowRight')){e.preventDefault();goCase(step+(e.key==='ArrowLeft'?-1:1))}
+});
+vp.addEventListener('wheel',e=>{
+ if(!e.ctrlKey&&!e.metaKey)return;
+ e.preventDefault();const b=vp.getBoundingClientRect();adjust(Math.exp(-e.deltaY*.003),[e.clientX-b.x,e.clientY-b.y])
+},{passive:false});
+vp.addEventListener('pointerdown',e=>{
+ wasDrag=false;if(e.pointerType==='touch'||e.button!==0||zoom<1.002)return;
+ drag={x:e.clientX,y:e.clientY,l:vp.scrollLeft,t:vp.scrollTop};
+});
+vp.addEventListener('pointermove',e=>{
+ if(!drag)return;
+ const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
+ if(!wasDrag&&Math.hypot(dx,dy)<5)return;
+ if(!wasDrag){vp.setPointerCapture(e.pointerId);vp.classList.add('dragging');wasDrag=true}
+ vp.scrollLeft=drag.l-dx;vp.scrollTop=drag.t-dy;
+});
+function clearDrag(){drag=null;vp.classList.remove('dragging')}
+window.addEventListener('pointerup',clearDrag);window.addEventListener('pointercancel',clearDrag);
+el('phone').innerHTML='<div class="navtop"><h1>按模块阅读</h1><button data-large>放大整图　↗</button></div><div id="mobile-scope"></div>'+navGroups.map(([n,l,ids],i)=>'<section style="--nav:'+['var(--blue)','var(--teal)','var(--amber)','var(--ink)'][i]+'"><h2><b>'+n+'</b>'+l+'</h2>'+ids.split(' ').map(k=>'<button data-open="'+k+'">'+titles[k]+'</button>').join('')+'</section>').join('');
+el('phone').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||handleScopeButton(b)||handleKButton(b))return;if(b.dataset.open){openModule(b.dataset.open)}else layout(null,1)});
+window.addEventListener('resize',()=>layout());
+document.fonts.ready.then(()=>layout());
+reset();
+
+
+// A–E describe responsibilities. 01–06 retain the existing map references.
+const scopeDefs={
+ A:{name:'需求与证据建模',ids:['input','model'],near:['meaning','risk'],title:'这项需求到底说了什么？',
+    source:'需求文件、评审记录、目标版本与配置。',
+    steps:['保留出处','拆分命题','绑定对象'],
+    handoff:'向 B 和 C 提供可回到原文的事实、对象关系、条件和待澄清问题。',
+    rule:'每项解释能追到材料或明确标成推断。未知条件可以进入后续分析，但不能当作已批准的规则。',
+    example:'原文允许关闭后重开。A 记录这项许可，并留下一个未知条件：第一次识别是否仍在进行？',
+    stop:'若箭头、表头或版本无法确认，标出影响哪些判断，请业务方核实。'},
+ B:{name:'知识与发现',ids:['knowledge','meaning','query','push','context'],near:['model','risk','test','review'],title:'哪些经验值得带入当前判断？',
+    source:'A 的任务事实与未知项，项目允许使用的资料、规则、历史模式与反例。',
+    steps:['角色对齐','双向发现','核验证据'],
+    handoff:'向 C 提供风险线索、适用规则与例外，向 D 提供出处、反例和冲突。每条知识都注明能支持什么结论。',
+    rule:'02 管理知识，03 提供共同语义，04 产生候选，05 按证据资格装配上下文。03 是 A、B、C 共用的语言，项目实例由 A 建立。',
+    example:'切车后旧扫描结果进入新报告，启发了对旧手势的追问。它可以提示风险，不能替代本车的撤销规则。',
+    stop:'如果必要前提没有依据，保留条件性假设。若反例成立，撤回相应路径。'},
+ C:{name:'风险分析与测试设计',ids:['risk','test'],near:['model','context','review'],title:'怎样让错误行为暴露出来？',
+    source:'A 的事实和未知项，B 给出的适用知识、风险线索和证据限制。',
+    steps:['解释失效','选取对照','定义观测'],
+    handoff:'向 D 提交高优先级失效路径、可区分行为的场景、观测点、判据依据和剩余风险。',
+    rule:'每项关键风险至少说明如何触发、在哪里观察、按什么判断。暂时无法判定时，明确缺规则还是缺观测。',
+    example:'分别在获准前和获准后暂停处理，关闭再重开，不再产生新手势。记录旧请求、获准时刻与车门实际动作。',
+    stop:'如果两种实现会给出一样的观测，改用另一种扰动或补充观测点。若规则未定，提交并列预期。'},
+ D:{name:'评审与追溯交付',ids:['review','output'],near:['test','context','learn'],title:'凭什么说这套设计可以交付？',
+    source:'C 的用例与风险路径，A 的出处和 B 的证据边界，以及评审人的业务裁决。',
+    steps:['独立质疑','复核依据','追溯交付'],
+    handoff:'向测试团队交付可评审的用例、需求追溯矩阵、待决问题和证据缺口。原稿、修改与理由留给 E。',
+    rule:'分别记录“已关联、可触发、可判定、已执行”。设计交付时可以保留待确认项，不能把它们标为验收通过。',
+    example:'即使最终门位为关闭，也可能发生过一次短暂误开。D 要求保留动作轨迹，或把该风险标为不可判定。',
+    stop:'风险无法区分时退回 C。规则冲突时交给业务责任人。输入版本有误时回到 A。'},
+ E:{name:'评测与持续学习',ids:['learn','release'],near:['output','knowledge','meaning','query','push','skills'],title:'怎样知道下一版真的更好？',
+    source:'D 的专家改动和理由、后续可获得的真实缺陷与执行记录，以及当时的输入和知识版本。',
+    steps:['定位遗漏','独立回放','审核发布'],
+    handoff:'将通过审核的修订分别交给知识正文、特征体系、发现入口或 Skills，保留版本、适用范围和回退条件。',
+    rule:'区分本次设计能否交付与下一版能力能否发布。改进用过的案例与评测样本隔离，比较新增检出、误报、回归和复核成本。',
+    example:'专家新增重开场景。回查发现异步失配知识已存在，但没有“恢复原值”入口。先修订索引，再用仅归档旧结果的反例检查误报。',
+    stop:'找不到真实改动原因时保留候选。只有独立评测和责任人审核通过，才更新共享资产。'}
+};
+const scopeControls=$all('.scope-key[data-scope]');
+function clearScope(){
+ for(const b of scopeControls)b.classList.remove('selected-scope');
+}
+function selectScope(key){
+ const s=scopeDefs[key];if(!s)return;
+ if(full)toggleFull(false);
+ lastNode=null;fromCase=false;mode='scope';current=key;
+ updateToolbar();panel.dataset.kind=key==='E'?'feedback':key==='B'?'knowledge':'task';
+ const active=scopeControls.find(t=>t.dataset.scope===key);
+ active.classList.add('selected-scope');
+ el('eyebrow').textContent='职责边界　/　'+key+'　'+s.name;
+ detail.innerHTML='<h2>'+s.title+'</h2><h3>接收</h3><p>'+s.source+'</p><div class="steps-mini">'+s.steps.map(t=>'<span>'+t+'</span>').join('')+'</div><h3>交付给谁</h3><p>'+s.handoff+'</p><h3>判断条件</h3><p>'+s.rule+'</p><div class="note"><b>隔空开门 · 示例</b><br>'+s.example+'</div><h3>条件不足时</h3><p>'+s.stop+'</p><h3>查看具体模块</h3><div class="refs">'+s.ids.map(k=>'<button class="refbtn" data-go="'+k+'">'+titles[k]+'</button>').join('')+'</div>';
+ const next={A:'B',B:'C',C:'D',D:'E',E:'A'}[key];
+ const action=key==='B'?'<button class="primary" data-fullk>展开知识子图　↗</button>':'<button class="primary" data-letter="'+next+'">'+({A:'B　知识与发现',C:'D　评审与交付',D:'E　评测与学习',E:'A　下一次任务'})[key]+'　→</button>';
+ foot.innerHTML='<button class="back" data-act="back">返回全景</button>'+action;
+ detail.scrollTop=0;highlight(s.ids,s.near);reset();
+}
+function handleScopeButton(b){
+ if(b.hasAttribute('data-fullk')){showKnowledge();return true}
+ if(b.dataset.letter){selectScope(b.dataset.letter);return true}
+ return false;
+}
+function activateScope(e){
+ if(wasDrag){wasDrag=false;return}
+ const n=e.currentTarget;
+ if(n.hasAttribute('data-backmap'))goHome();
+ else if(n.dataset.scope==='B')showKnowledge();
+ else selectScope(n.dataset.scope);
+ if(e.type==='keydown'){
+  if(n.hasAttribute('data-backmap'))$('.scope-key[data-scope="B"]').focus({preventScroll:true});
+  else if(n.dataset.scope==='B')$('[data-backmap]').focus({preventScroll:true});
+  else el('close').focus({preventScroll:true});
+ }
+}
+for(const s of $all('.scope-key')){
+ s.addEventListener('click',activateScope);
+ s.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.stopPropagation();activateScope(e)}})
+}
+el('mobile-scope').innerHTML='<section style="--nav:var(--teal)"><h2>五项职责与交接</h2>'+Object.entries(scopeDefs).map(([key,d])=>'<button '+(key==='B'?'class="to-knowledge" data-fullk':'data-letter="'+key+'"')+'>'+key+'　'+(key==='B'?'展开知识子架构':d.name)+'</button>').join('')+'</section>';
+
+
+// One worked example. All evidence and rules here are illustrative, never fetched from the enterprise.
+const kg=el('knowledgeGraph'),homeGraph=el('overviewGraph'),phone=el('phone'),originalIndex=phone.innerHTML;
+const knodes=$all('.node',kg), klines=$all('.edge',kg);
+const features='ABCDEFGH'.split('').map(c=>'f'+c);
+const featureNames=['主体与归属','状态与生命周期','时间与事件','数据与信息','交互与协作','资源与并发','决策与反馈','环境与变化'];
+const experiments=[
+ {label:'只用原词检索',tag:'未知',note:'旧结果能否进入新一轮决策？',heading:'未核实跨轮次路径',mark:'?',hit:'仅按原词，未命中诊断扫描示例',
+ gate:['尚未比较结构','只知道功能可重开','保留缺口，不能判定'],outcome:'仅有原文',
+ use:['手势开门需求，未找到同名的诊断经验','覆盖关闭、重开与正常手势操作','未命中经验，不能据此排除跨轮次风险'],
+ explain:'为比较发现方式，这里只用“手势、开门、关闭、重开”查示例词表。知识条目的原词为“扫描、切车、迟到、报告”。这次未命中只说明入口不同。'},
+ {label:'加入结构推荐',tag:'未知',note:'旧结果能否进入新一轮决策？',heading:'开关值恢复，业务轮次是否仍相同？',mark:'?',hit:'召回“旧结果与当前上下文失配”模式',
+ gate:['旧结果是否可达尚未证实','关闭生效后的语义仍待定','可提问，暂不能判错'],outcome:'待核实',
+ use:['需求原句和跨域案例，保留未证实的前提','增加关闭再开启、无新手势的对照场景','先确认旧结果能否到达，再询问是否应撤销'],
+ explain:'原文未提扫描。知识条目的间接线索是“表面状态恢复”，结构条件是旧结果可能晚于上下文变化。先保留这条候选，再查是否确有在途结果。'},
+ {label:'证实旧结果可达',tag:'观测',note:'旧结果在重开后抵达决策端',heading:'假设关联记录已证实跨轮次到达',mark:'✓',hit:'旧结果可达，尚未证明它导致开门',
+ gate:['已观察到跨轮次到达','关闭是否撤销仍未定义','核实风险，不能据此判错'],outcome:'可构造风险场景',
+ use:['首轮标识、重开回执、决策端接收记录','延迟旧结果，对照有无实际请求和动作','能到达不等于会触发，是否允许仍待裁定'],
+ explain:'示例记录将第一次的意图标识和重开后的接收事件关联起来。它支持“曾经到达”，无法单独证明误开、物理效果或违反产品要求。'},
+ {label:'补充撤销规则',tag:'规则',note:'关闭生效即撤销未执行意图',heading:'假设本版规则要求撤销未执行意图',mark:'✓',hit:'历史经验提示风险，本版规则支持预期',
+ gate:['沿用旧结果可达的观测','关闭立即撤销未执行意图','可写出条件性验收判据'],outcome:'形成验收判据',
+ use:['适用的撤销条款、旧意图标识和接收时刻','关闭生效后重开，不产生新手势，释放旧结果','若旧意图单独导致开门，则违反假定规则'],
+ explain:'本例假定新取得的批准条文适用于当前版本和配置。晚到本身仍不等于违规。需要排除其他动作来源，并确认实际门位及其变化过程。'},
+ {label:'反例 · 旧任务已排空',tag:'反证',note:'关闭完成前已排空旧任务',heading:'替代情境 · 已证实旧路径被切断',mark:'×',hit:'保留原模式，排除当前版本的这条路径',
+ gate:['所有相关路径均已排空','验收规则仍须独立核对','排除这条跨轮次场景'],outcome:'撤回原风险假设',
+ use:['适用版本的排空保证、终止记录与关闭回执','改查关闭回执是否早于全部处理终止','只排除此路径，其他版本和故障模式仍需核实'],
+ explain:'这是替代情境，替换前两项证据。假设设计保证与观测均证实关闭前排空全部通道，且无下游在途请求。若仅有界面“已关闭”或一次未复现，不能据此排除。'}
+];
+const kinfo={
+ components:['软件组件如何协作','下面给出适合当前企业条件的职责划分。它是拟议的实现映射，图中推演使用本地示例，没有调用模型或企业接口。','模型负责提出候选和解释差异。程序负责权限、版本、结构校验与追溯。业务责任人裁定适用规则、例外和发布。','request store sem discover use feedback','01、03、04、06'], 
+ request:['当前需求如何进入发现过程','保留需求原句和来源，再建立可质疑的任务断言。模型漏掉特征时，原始术语仍能独立检索。','需求只写了“关闭后可以重开”。识别是否异步、旧任务是否存活、是否需要撤销，都要另外查证。','ask assertion sem','02、05'],
+ store:['知识的六层职责','从原始资料回溯到证据，再将事实组织成语义和模式。后两层分别负责找到知识、把知识用于判断。','十二类知识描述“保存什么”。证据性质另外决定某条知识能证明什么。','unit entries sem discover use','04'],
+ unit:['一个正文，三种粒度','维护粒度决定可单独修订的内容，检索粒度决定如何命中，理解粒度决定哪些例外和证据必须同时加载。','依据会过期。业务生效时间决定哪版规则适用，获知时间决定历史任务当时能查到什么。','store entries pattern eligibility','04'],
+ entries:['何时应该想起这条知识','正文保存发生机制。入口描述让人产生联想的直接、间接和结构线索。同一正文可以关联多种入口。','加入“关闭后重开”能提高被发现的机会。该变化不改变正文的证据等级，还要用负例检查误推荐。','unit pattern suggest feedback','04、06'],
+ sem:['软件系统的六层语义','需求与知识用同样的对象和关系表达。可从产品描述抽象到结构，也可从历史模式反向寻找当前系统中的对应角色。','这六层用于描述系统。企业知识的六层用于组织资料和使用过程。两套层次有不同用途。','request assertion features pattern','05'],
+ assertion:['把特征绑定到具体关系','同一软件有后台任务、可取消订单、账号切换，不足以推断后台任务可取消。先核实这些性质是否落在同一对象或实际影响路径上。','开关状态回到原值，无法直接推出原意图仍有效。把使用时刻、轮次及业务含义分别核对。','request sem fB fC fE pattern ask','05'],
+ features:['8 组特征与 32 个候选维度','先自由理解需求，再借候选词表查漏。选择一组可以查看每个维度对应的提问、例子及适用边界。','图中突出 B、C、E 三组，用于核对跨轮次的生命周期、到达时序和交互语义。词表保持开放，不能代替业务事实。','sem assertion pattern fB fC fE','05'],
+ pattern:['两条路径怎样建立类比','诊断扫描切换车辆又切回，手势开门关闭后再重开。二者表面状态恢复原值，旧结果仍可能被当前业务使用。','示意模式 PATTERN-ASYNC-001 只启发核查。旧数据独立归档和当前控制误执行的业务后果不同。','entries assertion sem suggest candidates','04、05、06'],
+ discover:['两个发现方向，共用十二种通道','模型可从已知问题找规则。知识也可从自身的线索和必要条件出发，匹配模型尚未主动询问的经验。','先限定允许检索的资料。跨产品模式须获授权，不能让其他项目的私有事实进入候选或模型上下文。','ask suggest channels candidates','06'],
+ ask:['模型主动查询','已知疑问是“关闭是否撤销已获准但未执行的操作”。先按产品、版本和术语找批准规则，必要时再查设计和观测。','保留原句、标识和别名可以减少抽取遗漏。若仍找不到，不推定没有约束。','request assertion channels eligibility','06'],
+ suggest:['知识主动推荐','把需求中的“可关闭再重开”映射到“上下文曾变化又恢复”。历史知识的间接入口由此获得推荐机会。','单靠“关闭”很容易误报。继续核实是否有在途结果、是否依赖发起轮次、是否能影响当前动作。','entries pattern assertion channels candidates','06'],
+ channels:['十二种通道如何互补','两种方向都可以同时调用多个通道。此处按内容、系统、联想和质疑分组，便于阅读。展开每个通道可查看起点和预期增量。','继续查找应有机会改变判断。资料开始重复、问题必须由产品裁决或预算用完时，保留未决风险。','ask suggest candidates','06'],
+ candidates:['从召回到决定是否阅读','先保留来源、命中入口和限制。对同一正文的多个索引命中去重，再按风险、信息增量和阅读成本选择摘要、正文或原始材料。','命中越多并不会让一个假设变成事实。必须回到本项目核对必要条件和足以否定它的证据。','channels pattern eligibility use','04、06'],
+ eligibility:['证据究竟能支持什么','核对对象、版本、配置、生效时间、适用条件和结论性质。信息有冲突时，保留双方出处和受影响的判据。','适用规范可支持验收预期。观测支持特定事实。历史经验启发风险。必要前提未知时转成问题。成立的反例可排除特定路径。','candidates unit use','04、06'],
+ use:['动态上下文怎样改变测试','理解阶段读术语和规则。分析阶段补关系、案例和模式。设计阶段核对判据和观测点。评审阶段优先找反证。','把初始判断与补充知识后的设计对比。具体指出增加、修改或撤回了哪条测试，避免只统计引用次数。','eligibility candidates feedback','06、07、08'],
+ feedback:['先找到最早遗漏的一环','询问专家看到哪个细节才想起这条经验。保留原稿、修改、实际结果与理由，追到最早出错的环节。','用当时可见资料和未见任务做独立评测。审核后分项发布，保留回退版本。新模式也可反查历史产品，但不能直接推定存在相同缺陷。','store entries sem use','09、10']
+};
+const semLayers=[['L1　基本语义','发起者、手势意图、识别任务和控制器。'],['L2　关系与约束','识别任务产生结果，决策端使用结果。明确方向、约束和谁有权决定。'],['L3　系统特征','任务与开关的生命周期是否独立？结果可能在何时到达？'],['L4　结构与行为模式','发起与使用分离，等待期间上下文改变后又恢复。'],['L5　风险与失效模式','若仅看当前值，旧结果可能被归到新轮次。'],['L6　领域表达','重开功能时不再做手势，检查旧意图是否触发了实际动作。']];
+const objGroups=[['目标与归属','参与者、目标、意图、实体、身份'],['系统与过程','组件、事件、动作、活动、状态'],['信息与约束','数据、资源、规则、约束、环境'],['结果与认知','实际效果、观测、证据']];
+const knowLayers=[['原始资料','保存文档、表格、图像、评审、缺陷和日志的原貌。'],['证据与事实','记录引文、定位、适用范围及提取质量。'],['领域语义','建立对象、行为、规则和依赖关系。'],['规律与经验','区分案例、可迁移机制与反例。'],['知识发现','直接检索与知识条件推荐共同产生候选。'],['知识应用','核对适用范围，将正确的证据用于当前决策。']];
+const klist=items=>'<dl>'+items.map(([k,v])=>'<dt>'+k+'</dt><dd>'+v+'</dd>').join('')+'</dl>';
+const kdetails=(items,extended=false)=>items.map(([k,v,w])=>'<details'+(extended?' open':'')+'><summary>'+k+'</summary><p>'+v+'</p>'+(w?'<div class="eg">'+w+'</div>':'')+'</details>').join('');
+const klabels=Object.fromEntries(knodes.map(n=>[n.dataset.id,n.getAttribute('aria-label').split('，')[0]]));
+Object.assign(klabels,{request:'需求原句',store:'企业知识',unit:'知识正文',entries:'发现入口',sem:'六层语义',assertion:'任务断言',features:'特征体系',pattern:'角色映射',discover:'双向发现',ask:'主动查询',suggest:'条件推荐',channels:'十二种通道',candidates:'候选筛选',eligibility:'证据资格',use:'动态上下文',feedback:'评审反馈'});
+const krefs=keys=>'<div class="refs">'+keys.map(k=>'<button class="refbtn" data-kid="'+k+'">'+klabels[k]+'</button>').join('')+'</div>';
+let selectedEvidence=1,kfocus='';
+const kswitch=()=>'<div class="ktools">'+experiments.map((e,i)=>'<button data-evidence="'+i+'" aria-pressed="'+(i===selectedEvidence)+'">'+e.label+'</button>').join('')+'</div>';
+function kextra(id){
+ if(features.includes(id))return kdetails(dimensions.filter(r=>r[0][0]===id[1]),true);
+ switch(id){
+ case 'components':return '<h3>文件优先的实现路径</h3>'+klist([
+ ['01　文件与企业接口','解析文字、表格及转写后的图形，生成带文件版本、页码和单元格位置的证据记录。接入 MCP 后继续沿用相同的记录格式。'],
+ ['02　知识库与索引','Markdown 保存正文，YAML 描述适用条件与来源。以知识 ID 和版本生成全文、别名、特征和关系索引，Git 保存历史。'],
+ ['03　系统特征模型','GLM-5.3 提出对象、关系与特征断言，程序检查证据指针与作用范围。未知条件保留为问题。'],
+ ['04　发现服务','权限过滤先于检索。把模型查询与索引反向匹配的候选合并，按知识 ID 去重，同时保留每条命中理由。'],
+ ['05　任务上下文','测试 Harness 在 OpenCode 会话中按需读取摘要、正文和原始证据。保留候选用途、反例、缺口与对测试判断的影响。'],
+ ['06　评测与发布','对照初稿、评审稿和实际缺陷，生成可回退的修订候选。未见任务独立回放后由责任人审核。']
+ ])+'<div class="note">这些职责可以共用同一项目工作区和受控工具，按实际瓶颈再拆分服务。</div>';
+ case 'store':return '<h3>六层逻辑职责</h3>'+kdetails(knowLayers)+'<h3>十二类内容</h3><ul>'+lists.knowledge.map(k=>'<li>'+k+'</li>').join('')+'</ul>';
+ case 'unit':return klist([['示例知识 · PATTERN-ASYNC-001','异步结果与业务上下文失配。候选模式，非企业缺陷事实。'],['适用前提','发起与使用分离，结果依赖原上下文，使用前上下文可变，旧结果可以到达。'],['反例','旧数据只进入独立历史记录，无法影响当前决策。'],['需要取得的证据','发起对象、轮次、产生及使用时间、最终使用位置。']]);
+ case 'entries':return klist([['直接词','晚到、回调、切换、异步任务。'],['间接线索','离开页面、暂停后恢复、功能重开。'],['角色约束','标出原发起轮次、结果和实际使用者。'],['排除条件','无结果依赖、没有在途路径，或仅可归档。'],['未来可能的提问','表面状态恢复后，原任务还能影响这次操作吗？']]);
+ case 'sem':return '<h3>六层语义表达</h3>'+kdetails(semLayers)+'<h3>十八类候选对象</h3>'+klist(objGroups)+'<h3>关系本身也有属性</h3><p>产生、使用、触发、授权、共享、失效和补偿等关系可以携带方向、顺序保证、时限、取消含义和信任边界。</p>';
+ case 'assertion':return klist([['对象与关系','首轮手势 → 识别结果 → 重开后的决策。'],['范围','同一功能实例、具体版本和适用配置。'],['维度和值','B3 生命周期关系。当前原句只保证功能允许重开。'],['命题与证据','分开记录存在、不存在、未知或冲突，以及明示、推断、确认或观测。']]);
+ case 'features':return krefs(features)+'<div class="note">示例中，B3 检查开关与识别任务的生命周期，C2 核对关闭、重开和到达顺序，E2 区分连续帧、识别事件与开门命令。</div>';
+ case 'pattern':return klist([['发起对象','首轮扫描任务 ↔ 首轮手势意图。'],['异步结果','扫描结果 ↔ 识别结果。'],['使用方','下一轮报告 ↔ 重开后的控制决策。'],['必须另证','旧结果能否进入新轮次？它是否仍有效？谁有权裁定？']]);
+ case 'channels':return kdetails(Object.entries(channels).map(([k,[from,value]])=>[k,from,value]));
+ case 'feedback':return klist([['经验不存在','补知识正文和证据。'],['抽象时丢了关键信息','复核关系、特征定义和抽取方法。'],['知识存在却未召回','补充间接线索或发现条件。'],['已读到却误用','补适用边界、反例或方法指引。']]);
+ default:return '';
+ }
+}
+
+
+function inK(){return mode==='knowledge'||mode==='kinfo'}
+function switchRoot(isK){
+ clearScope();
+ kg.style.display=isK?'':'none';homeGraph.style.display=isK?'none':'';
+ el('knowledge').setAttribute('aria-pressed',String(isK));
+ el('home').setAttribute('aria-pressed',String(!isK&&mode!=='case'));
+ el('cases').setAttribute('aria-pressed',String(!isK&&mode==='case'));
+ el('close').title=isK?'返回子图 (Esc)':'返回全景 (Esc)';
+ if(!isK&&phone.dataset.kind==='knowledge'){phone.innerHTML=originalIndex;phone.dataset.kind='overview'}
+}
+function drawK(){
+ const q=experiments[selectedEvidence];
+ const fill={reqTag:q.tag,reqNote:q.note,topCaption:q.heading,canArrive:q.mark,candidateText:q.hit,outcome:q.outcome};
+ q.gate.forEach((v,i)=>fill['gate'+i]=v);q.use.forEach((v,i)=>fill['use'+i]=v);
+ $all('[data-bind]',kg).forEach(g=>$('text',g).textContent=fill[g.dataset.bind]);
+ $all('[data-kstate]',kg).forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.kstate===selectedEvidence)));
+ const received=selectedEvidence===2||selectedEvidence===3;
+ const edge=$('#arrivalEdge path',kg);
+ edge.setAttribute('stroke',received?'#78e3cc':'#ffd596');
+ edge.setAttribute('marker-end',received?'url(#wt)':'url(#sun)');
+ edge.setAttribute('stroke-dasharray',received?'none':'5 5');
+ $('[data-bind="canArrive"] text',kg).setAttribute('fill',received?'#83edd5':'#ffda98');
+ $('[data-bind="outcome"] text',kg).setAttribute('fill',received?'#00776f':'#ab500d');
+ const live=selectedEvidence>0;
+ const related=kfocus?kinfo[kfocus][3].split(' '):[];
+ if(kfocus==='features')related.push(...features);
+ const isRelated=k=>k===kfocus||related.includes(k);
+ knodes.forEach(n=>{
+   const k=n.dataset.id;
+   n.classList.toggle('focus',k===kfocus);
+   n.classList.toggle('dim',!!kfocus&&!isRelated(k));
+   n.classList.toggle('near',kfocus!==''&&k!==kfocus&&isRelated(k));
+   n.classList.toggle('sleep',!kfocus&&!live&&['suggest','pattern','entries','assertion','features',...features].includes(k))
+ });
+ klines.forEach(g=>{
+   const keys=g.dataset.edge.split(' ');
+   g.classList.toggle('dim',!!kfocus&&!keys.some(isRelated));
+   g.classList.toggle('sleep',!kfocus&&!live&&(keys.includes('pattern')||keys.includes('assertion')))
+ });
+ el('announce').textContent=q.label+'。'+q.hit+'。'+q.use.join('。');
+}
+function kphone(){
+ const prev=phone.scrollTop;
+ const sections=[['02','企业知识',['request','store','unit','entries']],['03','通用软件系统特征',['sem','assertion','features','pattern']],['04','知识发现',['discover','ask','suggest','channels','candidates']],['05','应用与修订',['eligibility','use','feedback','components']]];
+ phone.dataset.kind='knowledge';
+ const x=experiments[selectedEvidence];
+ phone.innerHTML='<div class="navtop"><h1>发现实验 · 手势开门</h1><button data-large>放大整图　↗</button></div>'+kswitch()+'<div class="k-note"><b>'+x.outcome+'</b>　'+x.hit+'。'+x.use[1]+'。'+x.use[2]+'。</div>'+sections.map(([n,title,ids])=>'<section style="--nav:var(--teal)"><h2><b>'+n+'</b>'+title+'</h2>'+ids.map(k=>'<button data-kid="'+k+'">'+klabels[k]+'</button>').join('')+'</section>').join('');
+ phone.scrollTop=prev;
+}
+function kpanel(keepY=false){
+ const pos=detail.scrollTop;
+ if(!kfocus){panel.hidden=true;return}
+ const [title,desc,boundary,links,chapter]=kinfo[kfocus],q=experiments[selectedEvidence];
+ panel.hidden=false;panel.dataset.kind=kfocus==='feedback'?'feedback':'knowledge';
+ el('eyebrow').textContent='知识子架构　/　'+(features.includes(kfocus)?'系统特征':'机制说明');
+ let demo=['request','candidates','eligibility','use','pattern','suggest','ask','assertion'].includes(kfocus);
+ const head='<h2>'+title+'</h2><p class="lead">'+desc+'</p>';
+ const example=demo?'<h3>发现实验 · 手势开门</h3>'+kswitch()+'<div class="note"><b>'+q.outcome+'</b><br>'+q.explain+'</div>':'';
+ detail.innerHTML=head+example+kextra(kfocus)+'<h3>判断边界</h3><p>'+boundary+'</p><h3>关联模块</h3>'+krefs(links.split(' '))+'<p class="ref">《AI辅助测试设计-革命》 第 '+chapter+' 章 · 方案示例</p>';
+ const backLink=features.includes(kfocus)?'features':'use';
+ foot.innerHTML='<button class="back" data-act="kback">返回子图</button>'+(kfocus==='use'?'<button class="primary" data-act="kcase">查看用例　→</button>':'<button class="primary" data-kid="'+backLink+'">'+(backLink==='features'?'所有特征':'发现实验')+'　→</button>');
+ detail.scrollTop=keepY?pos:0;
+}
+features.forEach((k,i)=>{
+ const examples=['需要区分两次意图和同一意图的连续帧。','分别检查功能开关、识别任务与控制请求何时结束。','把结果产生、关闭生效、重新开启和使用时刻排成可核实的顺序。','图像时间戳、有效位和手势识别结果应能追溯到同一段输入。','连续视频帧、离散识别结果与控制请求有不同的交互含义。','检查队列是否可能积压，以及恢复后哪些请求仍有效。','门位的最终快照无法排除短暂误动作。','切换模式、恢复网络或升级版本，都可能改变旧任务的有效性。'];
+ kinfo[k]=[k[1]+'　'+featureNames[i],examples[i],'四个维度都是候选检查方向。先找到对应对象与原始证据，再决定是否适用。','features assertion pattern','05']
+});
+function showKnowledge(k=''){
+ if(full&&k)toggleFull(false);
+ if(!inK())lastNode=null;
+ mode=k?'kinfo':'knowledge';current=k;kfocus=k;fromCase=false;
+ switchRoot(true);
+ hint.lastChild.textContent=k?'选择相邻模块，或返回子图':'点选模块看细节，切换底部条件比较结论';
+ drawK();kpanel();kphone();reset();
+}
+function changeEvidence(i){
+ if(!(i>=0&&i<experiments.length))return;
+ selectedEvidence=i;drawK();kphone();if(kfocus)kpanel(true);
+}
+function kdSelect(e){
+ if(wasDrag){wasDrag=false;return}
+ const state=e.target.closest('[data-kstate]'),n=e.target.closest('.node');
+ if(state)changeEvidence(+state.dataset.kstate);
+ else if(n){lastNode=n;showKnowledge(n.dataset.id)}
+}
+kg.addEventListener('click',kdSelect);
+kg.addEventListener('keydown',e=>{
+ if(e.key==='Enter'||e.key===' '){e.preventDefault();kdSelect(e);if(kfocus)el('close').focus({preventScroll:true})}
+});
+function handleKButton(b){
+ const d=b.dataset;
+ if(d.kid){showKnowledge(d.kid);return true}
+ if(d.evidence!=null){changeEvidence(+d.evidence);return true}
+ if(d.act==='kback'){showKnowledge();return true}
+ if(d.act==='kcase'){
+   topic=0;choice[0]=selectedEvidence===4?3:selectedEvidence===3?1:0;goCase(3);return true;
+ }
+ return false;
+}
+el('knowledge').onclick=()=>showKnowledge();
+el('close').onclick=()=>inK()?showKnowledge():goHome();
+function openInitial(){
+ if(location.hash==='#knowledge')showKnowledge();
+ else if(location.hash==='#cases')goCase(0);
+ else goHome()
+}
+window.addEventListener('hashchange',openInitial);
+openInitial();
+
+
+</script>
+</body>
+</html>
